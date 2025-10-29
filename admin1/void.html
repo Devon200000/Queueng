@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Void Ticket</title>
+</head>
+<body>
+    <div class="header1" onselectstart="return false">
+        <label class="hvoid">Void Reason</label>
+        <div class="tickss" style="font-size:20px; font-weight: 700;">Ticket: <span style="color: red;" id="ticket_senda"></span></div>
+
+        <div id="reason-options">
+            <button type="button" class="btnres" id="choose_reason_button" onclick="showReasonOptions()">Choose Reason</button>
+            <button type="button" class="btnres" id="type-reason-button" onclick="showTextArea()">Type Reason</button>
+        </div>
+
+        <div id="checkbox-options" style="display: none">
+            <div class="res1">
+                <input type="checkbox" class="chkbox" id="not-around-checkbox" name="void-reason" value="Cancelled" onclick="onCheckboxClick(this)">
+                <div class="void3">Cancelled</div>
+            </div>
+            <div class="res1">
+                <input type="checkbox" class="chkbox" id="busy-checkbox" name="void-reason" value="No-show" onclick="onCheckboxClick(this)">
+                <div class="void3">No-show</div>
+            </div>
+            <div class="res1">
+                <input type="checkbox" class="chkbox" id="invalid-checkbox" name="void-reason" value="Incomplete" onclick="onCheckboxClick(this)">
+                <div class="void3">Incomplete</div>
+            </div>
+        </div>
+
+        <textarea id="reason-textarea" class="reasons" maxlength="100" placeholder="reasons why voided" onclick="removePlaceholder(this)" style="display: none"></textarea>
+
+        <div class="fourthgrp">
+            <button type="submit" id="void-button" class="void_button" onclick="voidTicket();timer_set('stop');" disabled>Void</button>
+            <button type="submit" id="close-button" class="cancel-button" onclick="modalClose('modal', 'card', '/admin1/caller.html')">Cancel</button>
+            <button type="button" id="back-button" class="back-button" onclick="goBack()">Back</button>
+        </div>
+    </div>
+    <input hidden type="text" id="ticket_idea">
+    <input hidden type="text" id="ticketas">
+    <input hidden type="text" id="counter_idea">
+    <div id="voidsuccesspop1">
+        <div id="popup1">
+            <p>Ticket Voided Successfully</p>
+        </div>
+    </div>
+    <div id="voidsuccesspop2">
+        <div id="popup2">
+            <p id="error-message">Ticket Voided Failed</p>
+        </div>
+    </div>
+
+    <script>
+        // Populate fields from URL parameters
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const ticketId = urlParams.get('tickida');
+            const ticketSend = urlParams.get('ticket_senda');
+            const counterId = urlParams.get('ida');
+            
+            if (!ticketId || !ticketSend || !counterId) {
+                alert('Missing required URL parameters. Returning to caller page.');
+                window.location.href = '/admin1/caller.html';
+                return;
+            }
+
+            document.getElementById('ticket_idea').value = ticketId;
+            document.getElementById('ticketas').value = ticketSend;
+            document.getElementById('counter_idea').value = counterId;
+            document.getElementById('ticket_senda').textContent = ticketSend;
+
+            // Validate ticket_id and counter_id
+            fetch(`http://localhost:5000/caller/check-ticket-status/${ticketId}`)
+                .then(response => {
+                    if (!response.ok) {
+                        return response.json().then(data => {
+                            throw new Error(data.message || `HTTP error! Status: ${response.status}`);
+                        });
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (!data.success || !['called', 'calling'].includes(data.status)) {
+                        alert(`Invalid ticket status: ${data.status || 'unknown'}. Ticket cannot be voided.`);
+                        window.location.href = '/admin1/caller.html';
+                    }
+                })
+                .catch(err => {
+                    console.error('Error validating ticket:', err.message);
+                    alert(`Error validating ticket: ${err.message}`);
+                    window.location.href = '/admin1/caller.html';
+                });
+        });
+
+        document.getElementById('back-button').style.display = 'none';
+        document.getElementById('void-button').style.display = 'none';
+
+        function removePlaceholder(textarea) {
+            textarea.removeAttribute('placeholder');
+        }
+
+        function showReasonOptions() {
+            document.getElementById('reason-options').style.display = 'none';
+            document.getElementById('checkbox-options').style.display = 'flex';
+            document.getElementById('reason-textarea').style.display = 'none';
+            document.getElementById('back-button').style.display = 'block';
+            document.getElementById('close-button').style.display = 'none';
+            document.getElementById('void-button').style.display = 'block';
+            document.getElementById('void-button').disabled = true; // Disable until a reason is selected
+            clearCheckbox();
+        }
+
+        function showTextArea() {
+            document.getElementById('reason-options').style.display = 'none';
+            document.getElementById('checkbox-options').style.display = 'none';
+            document.getElementById('reason-textarea').style.display = 'block';
+            document.getElementById('back-button').style.display = 'block';
+            document.getElementById('close-button').style.display = 'none';
+            document.getElementById('void-button').style.display = 'block';
+            document.getElementById('void-button').disabled = !document.getElementById('reason-textarea').value.trim();
+        }
+
+        function goBack() {
+            document.getElementById('reason-options').style.display = 'flex';
+            document.getElementById('checkbox-options').style.display = 'none';
+            document.getElementById('reason-textarea').style.display = 'none';
+            document.getElementById('close-button').style.display = 'block';
+            document.getElementById('back-button').style.display = 'none';
+            document.getElementById('void-button').style.display = 'none';
+            document.getElementById('void-button').disabled = true;
+            clearCheckbox();
+            document.getElementById('reason-textarea').value = '';
+            document.getElementById('reason-textarea').setAttribute('placeholder', 'reasons why voided');
+        }
+
+        function onCheckboxClick(clickedCheckbox) {
+            const checkboxes = document.querySelectorAll('.chkbox');
+            checkboxes.forEach((checkbox) => {
+                if (checkbox !== clickedCheckbox) {
+                    checkbox.checked = false;
+                }
+            });
+            document.getElementById('void-button').disabled = !clickedCheckbox.checked;
+        }
+
+        function clearCheckbox() {
+            const checkboxes = document.querySelectorAll('.chkbox');
+            checkboxes.forEach((checkbox) => {
+                checkbox.checked = false;
+            });
+        }
+
+        // Enable/disable void button based on textarea input
+        document.getElementById('reason-textarea').addEventListener('input', () => {
+            const textarea = document.getElementById('reason-textarea');
+            document.getElementById('void-button').disabled = !textarea.value.trim();
+        });
+
+        async function voidTicket() {
+            const ticketId = document.getElementById('ticket_idea').value;
+            const counterId = document.getElementById('counter_idea').value;
+            let reason = '';
+
+            // Get the selected void reason
+            const checkboxes = document.getElementsByName('void-reason');
+            checkboxes.forEach((checkbox) => {
+                if (checkbox.checked) {
+                    reason = checkbox.value;
+                }
+            });
+
+            // If no checkbox selected, get the reason from textarea
+            if (!reason) {
+                const textarea = document.getElementById('reason-textarea');
+                reason = textarea.value.trim();
+            }
+
+            if (!reason) {
+                alert('Please select or enter a void reason.');
+                return;
+            }
+
+            const voidButton = document.getElementById('void-button');
+            voidButton.disabled = true;
+            voidButton.textContent = 'Voiding...';
+
+            try {
+                const response = await fetch('http://localhost:5000/caller/void-ticket', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        ticket_id: ticketId,
+                        counter_id: counterId,
+                        void_reason: reason
+                    })
+                });
+
+                const voidsuccesspop1 = document.getElementById('voidsuccesspop1');
+                const voidsuccesspop2 = document.getElementById('voidsuccesspop2');
+                const errorMessage = document.getElementById('error-message');
+
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.message || `HTTP error! Status: ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                if (result.success) {
+                    voidsuccesspop1.style.display = 'flex';
+                    setTimeout(() => {
+                        voidsuccesspop1.style.display = 'none';
+                        modalClose('modal', 'card', '/admin1/caller.html');
+                    }, 2000);
+                } else {
+                    errorMessage.textContent = `Ticket Voided Failed: ${result.message}`;
+                    voidsuccesspop2.style.display = 'flex';
+                    setTimeout(() => {
+                        voidsuccesspop2.style.display = 'none';
+                        modalClose('modal', 'card', '/admin1/caller.html');
+                    }, 2000);
+                }
+            } catch (error) {
+                console.error('Error voiding ticket:', error.message);
+                const errorMessage = document.getElementById('error-message');
+                errorMessage.textContent = `Ticket Voided Failed: ${error.message}`;
+                voidsuccesspop2.style.display = 'flex';
+                setTimeout(() => {
+                    voidsuccesspop2.style.display = 'none';
+                    modalClose('modal', 'card', '/admin1/caller.html');
+                }, 2000);
+            } finally {
+                voidButton.textContent = 'Void';
+                voidButton.disabled = false;
+            }
+        }
+
+        function modalClose(modal, card, url) {
+            window.location.href = url;
+        }
+
+        // Placeholder for timer_set function (assumed to be defined elsewhere)
+        function timer_set(action) {
+            console.log(`Timer action: ${action}`);
+        }
+    </script>
+
+    <style>
+        .header1 {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            background-color: lightgray;
+            border-radius: 10px;
+            height: 70%;
+            width: 80%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+        .hvoid {
+            font-size: 30px;
+            font-weight: 900;
+            font-family: Gotham, sans-serif;
+        }
+        .reasons {
+            position: relative;
+            resize: none;
+            margin: 10px;
+            padding: 5px;
+            height: 100%;
+            width: 95%;
+            font-size: 14px;
+            font-weight: 700;
+            caret-color: blue;
+        }
+        #checkbox-options {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            flex-direction: column;
+            height: 100%;
+            font-family: Gotham, sans-serif;
+        }
+        #reason-options {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-evenly;
+            margin-top: 10px;
+            height: 100%;
+            width: 100%;
+            justify-content: space-around;
+            align-items: center;
+            text-align: center;
+        }
+        #choose_reason_button {
+            position: relative;
+            background-color: skyblue;
+            height: 30%;
+            width: 90%;
+            font-size: 16px;
+            font-weight: 700;
+            box-shadow: 3px 3px 3px black;
+        }
+        #type-reason-button {
+            background-color: skyblue;
+            height: 30%;
+            width: 90%;
+            font-size: 16px;
+            font-weight: 700;
+            box-shadow: 3px 3px 3px black;
+        }
+        #checkbox-options label {
+            display: flex;
+            flex-direction: column;
+            margin-right: 20px;
+            font-size: 16px;
+        }
+        #choose_reason_button:active {
+            box-shadow: 3px 3px 3px inset black;
+        }
+        #type-reason-button:active {
+            box-shadow: 3px 3px 3px inset black;
+        }
+        .res1 {
+            display: flex;
+            flex-direction: row;
+            height: 33.3%;
+            align-items: center;
+            text-align: center;
+        }
+        .chkbox {
+            height: 20px;
+            width: 20px;
+            margin-right: 10px;
+        }
+        .void3 {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .fourthgrp {
+            position: relative;
+            display: flex;
+            border-bottom-left-radius: 10px;
+            border-bottom-right-radius: 10px;
+            flex-direction: row;
+            width: 100%;
+            justify-content: center;
+            align-items: center;
+            height: 20%;
+        }
+        .void_button {
+            display: flex;
+            position: relative;
+            width: 20%;
+            height: 90%;
+            border: none;
+            border-radius: 5px;
+            background-color: #4CAF50;
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 3px 3px 3px black;
+        }
+        .void_button:hover {
+            background-color: skyblue;
+            color: black;
+        }
+        .cancel-button {
+            display: flex;
+            position: relative;
+            justify-content: center;
+            text-align: center;
+            align-items: center;
+            width: 20%;
+            border: none;
+            height: 90%;
+            border-radius: 5px;
+            background-color: orangered;
+            margin-left: 5px;
+            color: black;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 3px 3px 3px black;
+        }
+        .cancel-button:hover {
+            background-color: red;
+            color: black;
+        }
+        .back-button {
+            position: relative;
+            display: flex;
+            width: 20%;
+            border: none;
+            height: 90%;
+            border-radius: 5px;
+            background-color: orangered;
+            margin-left: 5px;
+            color: black;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 3px 3px 3px black;
+        }
+        .back-button:hover {
+            background-color: red;
+            color: black;
+        }
+        #voidsuccesspop1,
+        #voidsuccesspop2 {
+            position: fixed;
+            z-index: 5;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        #popup1,
+        #popup2 {
+            padding: 20px;
+            border-radius: 5px;
+            text-align: center;
+            font-weight: 900;
+            color: white;
+            height: 10%;
+            width: 30%;
+            background-image: linear-gradient(rgb(255,199,45), darkblue);
+        }
+    </style>
+</body>
+</html>

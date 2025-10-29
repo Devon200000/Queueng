@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Record Saved</title>
+    <style>
+        .okprop {
+            text-align: center;
+            z-index: 15;
+        }
+
+        .message {
+            font-size: 15px;
+            margin: 10px;
+            font-weight: 900;
+        }
+
+        .ok-btn {
+            background-color: lightseagreen;
+            border: none;
+            color: black;
+            padding: 5px;
+            letter-spacing: 3px;
+            font-size: 20px;
+            font-weight: 700;
+            cursor: pointer;
+            width: 30%;
+            height: 50%;
+            box-shadow: 2px 2px 2px black;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            filter: brightness(80%);
+            transition: all 0.2s;
+        }
+
+        .ok-btn:active {
+            box-shadow: inset 2px 2px 2px black;
+            filter: brightness(100%);
+        }
+    </style>
+</head>
+<body>
+    <div class="okprop">
+        <span class="close-btn" onclick="CounterApp2025.closePopup()">&times;</span>
+        <p class="message">Review the selected services and groups:</p>
+        <div id="popup-services"></div>
+        <p class="message" id="save-message" style="display: none;">Record has been saved.</p>
+        <button class="ok-btn" onclick="CounterApp2025.submitServices()">OK</button>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const services = Array.from(document.getElementsByName('serve[]'))
+                .filter(chk => chk.checked)
+                .map(chk => chk.value);
+            const groups = Array.from(document.getElementsByName('servegroup[]'))
+                .filter(chk => chk.checked)
+                .map(chk => chk.value || 'None'); // Fallback for empty groups
+            const popupServices = document.getElementById('popup-services');
+            if (popupServices) {
+                popupServices.innerHTML = `
+                    <p><strong>Services:</strong> ${services.length > 0 ? services.join(', ') : 'None'}</p>
+                    <p><strong>Groups:</strong> ${groups.length > 0 ? groups.join(', ') : 'None'}</p>
+                `;
+            }
+        });
+    </script>
+</body>
+</html>

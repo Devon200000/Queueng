@@ -1,0 +1,103 @@
+<div class="headreps" onselectstart="return false">
+    <h1>REPORTS</h1>
+</div>
+<div class="heada" onselectstart="return false">
+    <div id="over" class="over_a rep_but btn_active" onclick="load_data('rep_but', this, 'contentado', '/admin1/src/html/rep_overallrep.html')">Overall Summary Report</div>
+    <div id="cou" class="count_a rep_but" onclick="load_data('rep_but', this, 'contentado', '/admin1/src/html/rep_counterrep.html')">Counters</div>
+    <div id="ser" class="ser_a rep_but" onclick="load_data('rep_but', this, 'contentado', '/admin1/src/html/rep_servicerep.html')">Services</div>
+</div>
+<div class="contentado" id="contentado" onselectstart="return false"></div>
+
+<style>
+    .contentado {
+        position: absolute;
+        top: 81px;
+        bottom: 0px;
+        left: 0px;
+        right: 0px;
+        height: auto;
+        width: auto;
+    }
+
+    .headreps {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background-color: #007bff;
+        color: #fff;
+        padding: 10px;
+        height: 50px;
+    }
+
+    #over, #cou, #ser {
+        display: flex;
+        justify-content: center;
+        background-color: lightgray;
+        font-size: 18px;
+        border: 1px solid black;
+        height: 30px;
+        width: 100%;
+        float: left;
+        cursor: pointer;
+    }
+
+    /* #over {
+        border-left: 2px solid black;
+        border-top: 2px solid black;
+        border-bottom: 2px solid black;
+    } */
+/* 
+    #ser {
+        border-top: 2px solid black;
+        border-right: 2px solid black;
+        border-bottom: 2px solid black;
+    } */
+
+    .btn_active {
+        background-color: aquamarine !important;
+    }
+
+    #over:hover, #cou:hover, #ser:hover {
+        background-color: aquamarine;
+    }
+
+    .heada {
+        position: relative;
+        height: 30px;
+        display: flex;
+        cursor: pointer;
+    }
+</style>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var userBtn = document.getElementById('over');
+        userBtn.classList.add('btn_active');
+    });
+
+    // Ensure tigload function is available (defined in sidebar_btn_report.html)
+function load_data(group, activator, target, src, callback) {
+    if (currentLoadedSrc === src) {
+        return; // Skip if the same content is already loaded
+    }
+    currentLoadedSrc = src;
+    var btn = document.getElementsByClassName(group);
+    for (let i = 0; i < btn.length; i++) {
+        btn[i].classList.remove('btn_active1');
+    }
+    activator.classList.add('btn_active1');
+    var div = '#' + target;
+    $.get(src, function(data) {
+        $(div).html(data);
+        if (callback) callback(); // Execute callback after content is loaded
+        if (src === '/admin1/src/html/ann_announcements.html') {
+                    window.annAnnouncementInitialized = false;
+                }
+    }).fail(function(jqXHR, textStatus, errorThrown) {
+        console.error('Error loading content:', textStatus, errorThrown);
+        $(div).html('<p>Error loading content. Please try again.</p>');
+    });
+}
+</script>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Record Saved</title>
+    <style>
+        .okprop {
+            text-align: center;
+            z-index: 15;
+        }
+
+        .message {
+            font-size: 15px;
+            margin: 10px;
+            font-weight: 900;
+        }
+
+        .ok-btn {
+            background-color: lightseagreen;
+            border: none;
+            color: black;
+            padding: 5px;
+            letter-spacing: 3px;
+            font-size: 20px;
+            font-weight: 700;
+            cursor: pointer;
+            width: 30%;
+            height: 50%;
+            box-shadow: 2px 2px 2px black;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            filter: brightness(80%);
+            transition: all 0.2s;
+        }
+
+        .ok-btn:active {
+            box-shadow: inset 2px 2px 2px black;
+            filter: brightness(100%);
+        }
+    </style>
+</head>
+<body>
+    <div class="okprop">
+        <p class="message">Record has been saved.</p>
+        <button class="ok-btn" onclick="modalClose('modal', 'card','/admin1/src/html/blank.html'); click_me('serve_btn')">OK</button>
+    </div>
+</body>
+</html>

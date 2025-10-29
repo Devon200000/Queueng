@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Service Popup</title>
+</head>
+<body>
+<div class="popup" onselectstart="return false">
+    <form id="service-form" class="form">
+        <div class="form-group">
+            <label for="service-no" class="label">Services:</label>
+            <div class="dropdown">
+                <div class="dropdown-group">
+                    <select id="service-no" name="service-no" class="dropbtn">
+                        <option value="">--Select a service--</option>
+                    </select>
+                    <label class="toggle-switch">
+                        <span class="status-label">Status:</span>
+                        <input type="checkbox" id="toggle-status" class="toggle-switch-input">
+                        <span id="status" class="toggle-switch-label" data-on="PRIORITY" data-off="REGULAR"></span>
+                        <span id="toggle-status-label" class="toggle-status-label">REGULAR</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="service-code" class="label">Service Name<span style="color: red">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;max:"10"</span></label>
+            <input type="text" id="service-code" name="service-code" class="input" maxlength="10" required>
+        </div>
+
+        <div class="form-group">
+            <label for="service-desc" class="label">Service Code<span style="color: red">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;max:"4"</span></label>
+            <input type="text" id="service-desc" name="service-desc" class="input" maxlength="4" required>
+        </div>
+
+        <div class="form-group" id="prioforma" style="display:none;">
+            <label for="service-desc1" class="label">Service Priority Code<span style="color: red">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;max:"4"</span></label>
+            <input type="text" id="service-desc1" name="service-desc1" class="input" maxlength="4" required>
+        </div>
+
+        <div class="form-group">
+            <label for="extra-message" class="label">Extra Message<span style="color: red">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;max:"150"</span></label>
+            <textarea id="extra_msg" name="extra_msg" class="textarea" maxlength="150" style="resize: none;" required></textarea>
+        </div>
+
+        <div class="button-group">
+            <button type="button" class="save-btn">Save</button>
+        </div>
+    </form>
+    
+    <div class="overlay"></div>
+</div>
+
+<style>
+    
+</style>
+
+<script>
+    console.log('Document loaded, initializing service popup');
+
+    // Initialize cachedServices if not already defined
+    window.cachedServices = window.cachedServices || [];
+
+    // Fetch services on load
+    async function loadServices() {
+        console.log('Loading services from API');
+        const select = document.getElementById('service-no');
+        select.innerHTML = '<option value="">--Select a service--</option>';
+
+        try {
+            const response = await fetch('/api/service-options', {
+                method: 'GET',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                credentials: 'include'
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! Status: ${response.status} ${response.statusText}`);
+            }
+
+            const result = await response.json();
+            console.log('Parsed API response:', result);
+
+            if (result.success && Array.isArray(result.services)) {
+                window.cachedServices = result.services.filter(service => 
+                    ['DEPOSIT', 'WITHDRAWAL', 'OTHER TRANSACTION'].includes(service.service_name)
+                );
+                const allowedServices = ['DEPOSIT', 'WITHDRAWAL', 'OTHER TRANSACTION'];
+                allowedServices.forEach(serviceName => {
+                    const service = window.cachedServices.find(s => s.service_name === serviceName);
+                    const option = document.createElement('option');
+                    option.value = service ? service.service_id : serviceName;
+                    option.textContent = serviceName;
+                    select.appendChild(option);
+                });
+            } else {
+                console.warn('No services returned or invalid response:', result);
+            }
+        } catch (error) {
+            console.error('Load services failed:', error);
+        }
+    }
+
+    // Reset form fields
+    function resetForm() {
+        document.getElementById('service-code').value = '';
+        document.getElementById('service-desc').value = '';
+        document.getElementById('extra_msg').value = '';
+        document.getElementById('service-desc1').value = '';
+        document.getElementById('toggle-status').checked = false;
+        document.getElementById('toggle-status-label').textContent = 'REGULAR';
+        document.getElementById('prioforma').style.display = 'none';
+    }
+
+    // Handle service selection
+    document.getElementById('service-no').addEventListener('change', function() {
+        const serviceId = this.value;
+        console.log('Service selected:', serviceId);
+
+        if (!serviceId) {
+            resetForm();
+            return;
+        }
+
+        const selectedService = window.cachedServices.find(service => 
+            service.service_id == serviceId || service.service_name === serviceId
+        );
+
+        resetForm();
+
+        if (selectedService) {
+            console.log('Populating form with service data:', selectedService);
+            const isPriority = selectedService.status === '2';
+            document.getElementById('service-code').value = selectedService.service_name || '';
+            document.getElementById('service-desc').value = selectedService.service_initial || '';
+            document.getElementById('extra_msg').value = selectedService.extra_msg || '';
+            document.getElementById('service-desc1').value = isPriority ? (selectedService.service_priority || '') : '';
+            document.getElementById('toggle-status').checked = isPriority;
+            document.getElementById('toggle-status-label').textContent = isPriority ? 'PRIORITY' : 'REGULAR';
+            document.getElementById('prioforma').style.display = isPriority ? 'block' : 'none';
+        } else {
+            console.warn('Selected service not found:', serviceId);
+            document.getElementById('service-code').value = serviceId;
+            document.getElementById('toggle-status').checked = false;
+            document.getElementById('toggle-status-label').textContent = 'REGULAR';
+            document.getElementById('prioforma').style.display = 'none';
+        }
+    });
+
+    // Handle toggle switch
+    document.getElementById('toggle-status').addEventListener('change', function() {
+        const toggleStatusLabel = document.getElementById('toggle-status-label');
+        const prioformaDiv = document.getElementById('prioforma');
+
+        toggleStatusLabel.textContent = this.checked ? 'PRIORITY' : 'REGULAR';
+        prioformaDiv.style.display = this.checked ? 'block' : 'none';
+        if (!this.checked) {
+            document.getElementById('service-desc1').value = '';
+        }
+    });
+
+    // Save service
+    async function saveService() {
+        const serviceId = document.getElementById('service-no').value;
+        const serviceCode = document.getElementById('service-code').value.trim();
+        const serviceDesc = document.getElementById('service-desc').value.trim();
+        const serviceDesc1 = document.getElementById('service-desc1').value.trim();
+        const extraMsg = document.getElementById('extra_msg').value.trim();
+        const status = document.getElementById('toggle-status').checked ? '2' : '1';
+
+        // Skip validation alert and proceed with save if fields are provided
+        if (serviceId && serviceCode && serviceDesc && (status !== '2' || serviceDesc1)) {
+            console.log('Saving service data:', { serviceId, serviceCode, serviceDesc, serviceDesc1, extraMsg, status });
+
+            try {
+                const response = await fetch('/api/update-service', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        id: serviceId,
+                        service_name: serviceCode,
+                        service_initial: serviceDesc,
+                        service_priority: status === '2' ? serviceDesc1 : '',
+                        extra_msg: extraMsg,
+                        status: status
+                    })
+                });
+
+                const result = await response.json();
+                console.log('Save service response:', result);
+
+                if (result.success) {
+                    // Update the services table without refreshing
+                    if (typeof window.fetchServices === 'function') {
+                        await window.fetchServices();
+                    }
+                }
+            } catch (error) {
+                console.error('Save service error:', error.message, error.stack);
+            }
+        } else {
+            console.warn('Incomplete form data, skipping save:', { serviceId, serviceCode, serviceDesc, serviceDesc1, extraMsg, status });
+        }
+
+        // Close the modal
+        const modal = document.getElementById('modal');
+        if (modal) {
+            modal.style.display = 'none';
+        }
+    }
+
+    // Attach event listener to Save button
+    document.querySelector('.save-btn').addEventListener('click', saveService);
+
+    // Load services on initialization
+    loadServices();
+</script>
+</body>
+</html>

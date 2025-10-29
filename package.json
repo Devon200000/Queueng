@@ -1,0 +1,64 @@
+{
+  "name": "queue-management-system",
+  "version": "1.0.0",
+  "description": "QUEUENG — Queue management Electron app",
+  "main": "server.js",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server.js",
+    "build": "electron-builder"
+  },
+  "build": {
+    "appId": "com.example.queueng",
+    "productName": "QUEUENG",
+    "files": [
+      "server.js",
+      "package.json",
+      "admin1/**",
+      "config/**"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "extraFiles": [
+        {
+          "from": "./admin1/",
+          "to": "./admin1/src/php/"
+        },
+        {
+          "from": "./config/",
+          "to": "./config/"
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.3",
+    "escpos": "^3.0.0-alpha.6",
+    "escpos-usb": "^3.0.0-alpha.4",
+    "express": "^4.21.2",
+    "express-session": "^1.18.2",
+    "moment-timezone": "^0.6.0",
+    "multer": "^1.4.5-lts.1",
+    "mysql2": "^3.15.2",
+    "node-thermal-printer": "^4.5.0",
+    "sequelize": "^6.37.7",
+    "sqlite3": "^5.1.7"
+  },
+  "devDependencies": {
+    "electron": "^22.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "voiceName": "Microsoft David - English (United States)",
+    "voiceURI": "Microsoft David - English (United States)",
+    "lang": "en-US",
+    "isDefault": true,
+    "voiceIndex": 0
+  },
+  {
+    "voiceName": "Microsoft Mark - English (United States)",
+    "voiceURI": "Microsoft Mark - English (United States)",
+    "lang": "en-US",
+    "isDefault": false,
+    "voiceIndex": 1
+  },
+  {
+    "voiceName": "Microsoft Zira - English (United States)",
+    "voiceURI": "Microsoft Zira - English (United States)",
+    "lang": "en-US",
+    "isDefault": false,
+    "voiceIndex": 2
+  }
+]

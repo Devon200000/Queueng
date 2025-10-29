@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual Call</title>
+    <link rel="stylesheet" href="/admin1/style.css">
+    <style>
+        .dataqw {
+            font-size: 16px;
+        }
+        .held_mot {
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: flex;
+            overflow: auto;
+            flex-direction: column;
+            background-color: lightgray;
+            height: 100%;
+            width: 100%;
+            text-align: center;
+            font-family: system-ui;
+        }
+        .held_mot2 {
+            position: relative;
+            display: flex;
+            text-align: center;
+            justify-content: center;
+            align-items: center;
+            flex-direction: row;
+            height: 10%;
+        }
+        .tablediv {
+            position: relative;
+            width: 100%;
+            height: auto;
+            overflow-y: auto;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        .tableheader1 {
+            position: sticky;
+            top: 0;
+            background-color: skyblue;
+        }
+        th, td {
+            text-align: left;
+            padding: 8px;
+        }
+        td {
+            border-bottom: 1px solid #ddd;
+        }
+        .butnn {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+        .modal-buttons {
+            display: flex;
+            flex-direction: row;
+            justify-content: space-evenly;
+            margin-top: 20px;
+        }
+        .butnn:hover {
+            background-color: #3e8e41;
+        }
+        .btn:hover {
+            background-color: #3e8e41;
+            color: white;
+        }
+        .modaly {
+            display: none;
+            position: fixed;
+            z-index: 1;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+        .modal-contenty {
+            background-color: #fefefe;
+            margin: 15% auto;
+            padding: 20px;
+            font-weight: 900;
+            border-radius: 10px;
+            border: 1px solid #888;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 80%;
+            max-width: 400px;
+            min-height: 150px;
+        }
+        #sureness {
+            margin-top: 10px;
+            text-align: center;
+            color: black;
+            font-size: 15px;
+        }
+        .close {
+            color: black;
+            font-size: 15px;
+            font-weight: bold;
+        }
+        #close-button {
+            background-color: orangered;
+            color: rgb(0, 0, 0);
+            margin-top: 2vw;
+        }
+        .labee {
+            width: 80%;
+            margin-left: 30px;
+            font-size: 18px;
+        }
+        .grp {
+            position: absolute;
+            height: 0;
+            width: 0;
+            padding: 0;
+            margin-left: 80vw;
+            padding-bottom: 5%;
+        }
+        @media (max-width: 600px) {
+            td, th {
+                font-size: 14px;
+                padding: 5px;
+            }
+            .labee {
+                font-size: 16px;
+            }
+            .modal-contenty {
+                width: 90%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="held_mot">
+        <div class="held_mot2">
+            <h2 class="labee">CALL TICKETS</h2>
+            <div class="grp">
+                <button type="button" id="close-button" class="btn" onclick="goBack()">BACK</button>
+            </div>
+        </div>
+        <div class="tablediv">
+            <table>
+                <thead>
+                    <tr class="tableheader1">
+                        <th><center>Service</center></th>
+                        <th><center>Time Created</center></th>
+                        <th><center>Action</center></th>
+                    </tr>
+                </thead>
+                <tbody id="history-ticket"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal for confirmation -->
+    <div id="myModal" class="modaly">
+        <div class="modal-contenty">
+            <span class="close"><p id="sureness">Are you sure you want to call ticket <span id="serviceTicket"></span>?</p></span>
+            <div class="modal-buttons">
+                <button id="confirmReleaseTicketBtn" class="btn">Yes</button>
+                <button id="cancelReleaseTicketBtn" class="btn">No</button>
+            </div>
+        </div>
+    </div>
+
+    <input id="specialID" hidden>
+    <input id="specialService" hidden>
+    <input id="specialTicket" hidden>
+
+    <script>
+        // Load tickets when the page is ready
+        document.addEventListener('DOMContentLoaded', () => {
+            loadTickets();
+        });
+
+        // Format time to include AM/PM
+        function formatTime(timeStr) {
+            if (!timeStr) return 'N/A';
+            const [hours, minutes, seconds] = timeStr.split(':').map(Number);
+            const period = hours >= 12 ? 'PM' : 'AM';
+            const hours12 = hours % 12 || 12; // Convert to 12-hour format
+            return `${hours12}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')} ${period}`;
+        }
+
+        // Fetch available tickets for the counter
+        function loadTickets() {
+            const counterId = localStorage.getItem('counter_id');
+            if (!counterId) {
+                alert('Counter ID not found. Please log in again.');
+                window.location.href = '/admin1/login.html';
+                return;
+            }
+            fetch(`http://localhost:5000/caller/available-tickets/${counterId}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! Status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Fetched tickets:', data);
+                    if (data.success) {
+                        renderTickets(data.tickets);
+                    } else {
+                        console.error('Failed to load tickets:', data.message);
+                        document.getElementById('history-ticket').innerHTML = '<tr><td colspan="3"><center>No tickets available: ' + data.message + '</center></td></tr>';
+                    }
+                })
+                .catch(err => {
+                    console.error('Error fetching tickets:', err.message);
+                    document.getElementById('history-ticket').innerHTML = '<tr><td colspan="3"><center>Error loading tickets: ' + err.message + '</center></td></tr>';
+                });
+        }
+
+        // Render tickets in the table
+        function renderTickets(tickets) {
+            const tbody = document.getElementById('history-ticket');
+            tbody.innerHTML = '';
+            if (tickets.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3"><center>No tickets available</center></td></tr>';
+                return;
+            }
+            tickets.forEach(ticket => {
+                console.log('Rendering ticket:', ticket);
+                const isForwarded = ticket.status === 'received' && ticket.forward_stat == 1;
+                const isHeld = ticket.status === 'hold';
+                const isCalling = ticket.status === 'calling';
+                const isPriority = ticket.service.includes('P');
+                const ticketDisplay = `${ticket.service}${ticket.ticket}`;
+                const formattedTicket = isHeld ? `(HELD) ${ticketDisplay}` : 
+                                      isForwarded ? `(FORWARDED) ${ticketDisplay}` : 
+                                      isCalling ? `(CALLING) ${ticketDisplay}` : 
+                                      ticketDisplay;
+                const timeCreated = formatTime(ticket.time); // Use formatted time with AM/PM
+                const prefix = isHeld ? '<span style="color:darkblue; font-size:12px;">(HELD) </span>' :
+                              isForwarded && isPriority ? '<span style="color:blue; font-size:19px;">**** </span>' :
+                              isForwarded ? '<span style="color:blue; font-size:19px;">*** </span>' :
+                              isCalling ? '<span style="color:orange; font-size:12px;">(CALLING) </span>' :
+                              isPriority ? '<span style="color:red; font-size:19px;">** </span>' :
+                              '';
+                const cellClass = isHeld || isForwarded || isCalling ? 'dataqw' : '';
+                const buttonDisabled = isCalling ? 'disabled' : '';
+
+                const row = `
+                    <tr>
+                        <td><center class="${cellClass}">${prefix}${ticketDisplay}</center></td>
+                        <td><center class="${cellClass}">${timeCreated}</center></td>
+                        <td><center><button class="butnn" ${buttonDisabled} onclick="releaseTicket(${ticket.id}, '${ticket.sub_notes}', '${formattedTicket}')">Call</button></center></td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        }
+
+        // Modal handling
+        const modal = document.getElementById("myModal");
+        const confirmBtn = document.getElementById("confirmReleaseTicketBtn");
+        const cancelBtn = document.getElementById("cancelReleaseTicketBtn");
+        const callingModal = document.createElement('div');
+        callingModal.id = 'callingModal';
+        callingModal.className = 'modaly';
+        callingModal.innerHTML = `
+            <div class="modal-contenty">
+                <span class="close"><p id="callingMessage">Calling ticket <span id="callingTicket"></span>...</p></span>
+            </div>
+        `;
+        document.body.appendChild(callingModal);
+
+        // Show confirmation modal
+        function releaseTicket(id, sub_notes, ticketDisplay) {
+            console.log('Releasing ticket:', { id, sub_notes, ticketDisplay });
+            document.getElementById("serviceTicket").innerText = ticketDisplay;
+            document.getElementById("specialID").value = id;
+            document.getElementById("specialService").value = sub_notes;
+            document.getElementById("specialTicket").value = ticketDisplay;
+            modal.style.display = "block";
+        }
+
+        // Confirm ticket call
+        confirmBtn.onclick = function() {
+            const ticketId = document.getElementById("specialID").value;
+            const sub_notes = document.getElementById("specialService").value;
+            const ticketNumber = document.getElementById("specialTicket").value;
+            const counterId = localStorage.getItem('counter_id');
+
+            // Show "calling" modal
+            document.getElementById("callingTicket").innerText = ticketNumber;
+            callingModal.style.display = "block";
+            modal.style.display = "none";
+
+            fetch(`http://localhost:5000/caller/call-ticket-by-id/${ticketId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ counter_id: counterId })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Call ticket response:', data);
+                if (data.success) {
+                    // Update table to reflect "calling" state
+                    loadTickets();
+                    // Store ticket info
+                    const cleanTicketNumber = ticketNumber.replace(/(\(FORWARDED\) )|(\(HELD\) )|\*+/g, '');
+                    const cleanService = cleanTicketNumber.substring(0, 4);
+                    const cleanTicket = cleanTicketNumber.substring(4);
+                    localStorage.setItem('calledTicket', JSON.stringify({
+                        ticket: ticketId,
+                        sub_notes: sub_notes,
+                        service: cleanService,
+                        ticket_number: cleanTicket
+                    }));
+                    // Check status before setting to called
+                    setTimeout(() => {
+                        fetch(`http://localhost:5000/caller/check-ticket-status/${ticketId}`)
+                            .then(res => {
+                                if (!res.ok) {
+                                    throw new Error(`HTTP error! Status: ${res.status}`);
+                                }
+                                return res.json();
+                            })
+                            .then(statusData => {
+                                if (statusData.success && statusData.status === 'calling') {
+                                    fetch(`http://localhost:5000/caller/set-called/${ticketId}`)
+                                        .then(res => {
+                                            if (!res.ok) {
+                                                throw new Error(`HTTP error! Status: ${res.status}`);
+                                            }
+                                            return res.json();
+                                        })
+                                        .then(setData => {
+                                            callingModal.style.display = "none";
+                                            if (setData.success) {
+                                                console.log(`Ticket ${ticketId} set to called successfully`);
+                                                loadTickets();
+                                            } else {
+                                                console.warn(`Failed to set ticket ${ticketId} to called: ${setData.message}`);
+                                            }
+                                            goBack();
+                                        })
+                                        .catch(err => {
+                                            console.warn(`Error setting ticket ${ticketId} to called: ${err.message}`);
+                                            callingModal.style.display = "none";
+                                            goBack();
+                                        });
+                                } else {
+                                    console.log(`Ticket ${ticketId} not in calling status, skipping set-called: ${statusData.status}`);
+                                    callingModal.style.display = "none";
+                                    loadTickets();
+                                    goBack();
+                                }
+                            })
+                            .catch(err => {
+                                console.warn(`Error checking ticket status for ${ticketId}: ${err.message}`);
+                                callingModal.style.display = "none";
+                                goBack();
+                            });
+                    }, 2000); // Increased to 2000ms for consistency with caller.html
+                } else {
+                    callingModal.style.display = "none";
+                    alert('Failed to call ticket: ' + data.message);
+                }
+            })
+            .catch(err => {
+                console.error('Error calling ticket:', err.message);
+                callingModal.style.display = "none";
+                alert('Error calling ticket: ' + err.message);
+            });
+        };
+
+        // Cancel modal
+        cancelBtn.onclick = function() {
+            modal.style.display = "none";
+        };
+
+        // Close modals on outside click
+        modal.onclick = function(event) {
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        };
+        callingModal.onclick = function(event) {
+            if (event.target == callingModal) {
+                // Prevent closing the calling modal
+            }
+        };
+
+        // Navigate back to caller.html
+        function goBack() {
+            window.location.href = '/admin1/caller.html';
+        }
+    </script>
+</body>
+</html>

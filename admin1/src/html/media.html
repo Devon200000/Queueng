@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>File Explorer</title>
+</head>
+<body>
+    <div class="header">
+        <h1>ADVERTISEMENTS</h1>
+    </div>
+    <div class="markerni">
+        <div class="filelisting">File List</div>
+        <div class="previewer">Preview Display</div>
+        <div class="headni">Action</div>
+    </div>    
+    <div id="container">
+        <ul id="fileList"></ul>
+        <div id="previewContainer"></div>
+        <div id="uploadContainer">
+            <label for="fileInput" id="fileLabel" class="custom-file-button">
+                Choose File
+            </label>
+            <input type="file" id="fileInput" class="hidden-input" accept="image/jpeg,image/png,video/mp4">
+            <button id="uploadButton">Upload</button>
+            <button id="deleteButton">Delete</button>
+            <div id="errorMessage" style="color: red; margin-top: 10px;"></div>
+        </div>
+    </div>
+    <script>
+        (function() {
+            // DOM elements
+            const fileListElement = document.getElementById('fileList');
+            const previewContainer = document.getElementById('previewContainer');
+            const fileInput = document.getElementById('fileInput');
+            const fileLabel = document.getElementById('fileLabel');
+            const errorMessage = document.getElementById('errorMessage');
+            const videoPlayer = document.createElement('video');
+            videoPlayer.setAttribute('controls', 'true');
+
+            // Update file input label
+            function updateLabel(input) {
+                if (input.files.length > 0) {
+                    fileLabel.textContent = input.files[0].name;
+                } else {
+                    fileLabel.textContent = 'Choose File';
+                }
+            }
+
+            // Display error message
+            function showError(message) {
+                errorMessage.textContent = message;
+                setTimeout(() => errorMessage.textContent = '', 5000);
+            }
+
+            // Attach onchange event listener programmatically
+            fileInput.addEventListener('change', () => updateLabel(fileInput));
+
+            // Fetch file list from server
+            async function fetchFileList() {
+                try {
+                    const response = await fetch('http://localhost:5000/api/advertisements', {
+                        credentials: 'include'
+                    });
+                    if (!response.ok) {
+                        if (response.status === 401) {
+                            showError('Unauthorized: Please log in');
+                            return;
+                        }
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    const fileList = await response.json();
+
+                    if (!fileList.success) {
+                        showError(`Error fetching file list: ${fileList.error}`);
+                        return;
+                    }
+
+                    fileListElement.innerHTML = '';
+
+                    fileList.files.forEach(filename => {
+                        const listItem = document.createElement('li');
+                        listItem.className = 'file';
+                        listItem.textContent = filename;
+
+                        listItem.addEventListener('click', async () => {
+                            const filePath = `http://localhost:5000/advertisements/${encodeURIComponent(filename)}`;
+                            const isVideo = filename.toLowerCase().endsWith('.mp4');
+
+                            previewContainer.innerHTML = '';
+
+                            if (isVideo) {
+                                try {
+                                    const fileCheck = await fetch(filePath, { method: 'HEAD', credentials: 'include' });
+                                    if (!fileCheck.ok) {
+                                        throw new Error(`Video file not found: ${filename}`);
+                                    }
+
+                                    videoPlayer.src = filePath;
+                                    previewContainer.appendChild(videoPlayer);
+                                    videoPlayer.play().catch(err => {
+                                        console.error('Error playing video:', err.message);
+                                        previewContainer.innerHTML = '<p>Error loading video</p>';
+                                        showError('Error playing video');
+                                    });
+
+                                    try {
+                                        const response = await fetch('http://localhost:5000/api/advertisements/select-video', {
+                                            method: 'POST',
+                                            headers: {
+                                                'Content-Type': 'application/json',
+                                            },
+                                            body: JSON.stringify({ video: filename }),
+                                            credentials: 'include'
+                                        });
+                                        if (!response.ok) {
+                                            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                                        }
+                                        const result = await response.json();
+                                        if (result.success) {
+                                            console.log('Display video selection triggered:', filename);
+                                        } else {
+                                            showError(`Error triggering video selection: ${result.error}`);
+                                        }
+                                    } catch (error) {
+                                        console.error('Error triggering video selection:', error.message);
+                                        showError('Error triggering video selection');
+                                    }
+                                } catch (error) {
+                                    console.error('Error loading video:', error.message);
+                                    previewContainer.innerHTML = '<p>Error loading video</p>';
+                                    showError('Error loading video');
+                                }
+                            } else {
+                                const image = document.createElement('img');
+                                image.src = filePath;
+                                image.onerror = () => {
+                                    console.error('Error loading image:', filename);
+                                    previewContainer.innerHTML = '<p>Error loading image</p>';
+                                    showError('Error loading image');
+                                };
+                                previewContainer.appendChild(image);
+                            }
+
+                            const files = document.querySelectorAll('.file');
+                            files.forEach(file => file.classList.remove('selected'));
+                            listItem.classList.add('selected');
+                        });
+
+                        fileListElement.appendChild(listItem);
+                    });
+                } catch (error) {
+                    console.error('Error fetching file list:', error.message);
+                    fileListElement.innerHTML = '<li>Error loading files</li>';
+                    showError('Error loading file list');
+                }
+            }
+
+            // Upload file to server
+            async function uploadFile() {
+                const selectedFile = fileInput.files[0];
+                if (!selectedFile) {
+                    showError('No file selected');
+                    return;
+                }
+
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+
+                try {
+                    const response = await fetch('http://localhost:5000/api/advertisements/upload', {
+                        method: 'POST',
+                        body: formData,
+                        credentials: 'include'
+                    });
+                    if (!response.ok) {
+                        if (response.status === 401) {
+                            showError('Unauthorized: Please log in');
+                            return;
+                        }
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    const result = await response.json();
+
+                    if (result.success) {
+                        fileInput.value = '';
+                        fileLabel.textContent = 'Choose File';
+                        showError('File uploaded successfully: ' + result.filename);
+                        await fetchFileList();
+                        const uploadedFileName = result.filename;
+                        const isVideo = uploadedFileName.toLowerCase().endsWith('.mp4');
+
+                        previewContainer.innerHTML = '';
+
+                        if (isVideo) {
+                            videoPlayer.src = `http://localhost:5000/advertisements/${encodeURIComponent(uploadedFileName)}`;
+                            previewContainer.appendChild(videoPlayer);
+                            videoPlayer.play().catch(err => {
+                                console.error('Error playing uploaded video:', err.message);
+                                previewContainer.innerHTML = '<p>Error loading video</p>';
+                                showError('Error playing uploaded video');
+                            });
+                        } else {
+                            const image = document.createElement('img');
+                            image.src = `http://localhost:5000/advertisements/${encodeURIComponent(uploadedFileName)}`;
+                            image.onerror = () => {
+                                console.error('Error loading uploaded image:', uploadedFileName);
+                                previewContainer.innerHTML = '<p>Error loading image</p>';
+                                showError('Error loading uploaded image');
+                            };
+                            previewContainer.appendChild(image);
+                        }
+
+                        const files = document.querySelectorAll('.file');
+                        files.forEach(file => {
+                            file.classList.remove('selected');
+                            if (file.textContent === uploadedFileName) {
+                                file.classList.add('selected');
+                            }
+                        });
+                    } else {
+                        showError(`Error uploading file: ${result.error}`);
+                    }
+                } catch (error) {
+                    console.error('Error uploading file:', error.message);
+                    showError(`Error uploading file: ${error.message}`);
+                }
+            }
+
+            // Delete selected file from server
+            async function deleteSelectedFile() {
+                const selectedFileElement = document.querySelector('.file.selected');
+                if (!selectedFileElement) {
+                    showError('No file selected for deletion');
+                    return;
+                }
+
+                const fileName = selectedFileElement.textContent;
+
+                try {
+                    const response = await fetch('http://localhost:5000/api/advertisements/delete', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ file: fileName }),
+                        credentials: 'include'
+                    });
+                    if (!response.ok) {
+                        if (response.status === 401) {
+                            showError('Unauthorized: Please log in');
+                            return;
+                        }
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    const result = await response.json();
+
+                    if (result.success) {
+                        showError('File deleted successfully');
+                        fetchFileList();
+                        previewContainer.innerHTML = '';
+                    } else {
+                        showError(`Error deleting file: ${result.error}`);
+                    }
+                } catch (error) {
+                    console.error('Error deleting file:', error.message);
+                    showError(`Error deleting file: ${error.message}`);
+                }
+            }
+
+            // Initialize event listeners and fetch file list
+            document.getElementById('uploadButton').addEventListener('click', uploadFile);
+            document.getElementById('deleteButton').addEventListener('click', deleteSelectedFile);
+            fetchFileList();
+        })();
+    </script>
+    <style>
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #007bff;
+            color: #fff;
+            padding: 10px;
+            height: 10%;
+        }
+
+        #container {
+            display: flex;
+            flex: 1;
+            height: 85%;
+            width: 100%;
+        }
+
+        #fileList {
+            list-style-type: none;
+            height: 100%;
+            padding: 0;
+            width: 25%;
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            overflow-y: auto;
+            margin: 0;
+        }
+
+        .file {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            cursor: pointer;
+        }
+
+        #previewContainer {
+            width: 55%;
+            height: 100%;
+            padding: 1%;
+            background-color: rgba(0, 0, 0, 0.5);
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        #previewContainer img,
+        #previewContainer video {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        #uploadContainer {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: lightgrey;
+            width: 20%;
+        }
+
+        .custom-file-button {
+            background-color: rgb(36, 19, 95);
+            margin-top: 10%;
+            color: lime;
+            width: 90%;
+            height: 10%;
+            border-radius: 4px;
+            box-shadow: 4px 4px 4px rgba(0, 0, 0, 0.5);
+            display: inline-block;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .hidden-input {
+            display: none;
+        }
+
+        #uploadButton {
+            background-color: #4CAF50;
+            position: relative;
+            margin-top: 10%;
+            height: 15%;
+            width: 90%;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 4px 4px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #uploadButton:active {
+            box-shadow: inset 4px 4px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #deleteButton {
+            position: relative;
+            margin-top: 10%;
+            height: 15%;
+            width: 90%;
+            background-color: #ff3b3b;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 4px 4px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #deleteButton:active {
+            box-shadow: inset 4px 4px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .markerni {
+            display: flex;
+            height: 5%;
+            width: 100%;
+            background-color: red;
+        }
+
+        .filelisting {
+            width: 25%;
+            font-size: 25px;
+            font-weight: 900;
+            height: 100%;
+            background-color: skyblue;
+        }
+
+        .previewer {
+            width: 55%;
+            font-size: 25px;
+            font-weight: 900;
+            height: 100%;
+            background-color: skyblue;
+        }
+
+        .headni {
+            font-size: 25px;
+            width: 30%;
+            height: 100%;
+            font-weight: 900;
+            background-color: skyblue;
+        }
+
+        .selected {
+            background-color: #f0f0f0;
+        }
+    </style>
+</body>
+</html>

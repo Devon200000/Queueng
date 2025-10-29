@@ -1,0 +1,24 @@
+{
+  "ann_data": {
+    "bgcolor": "GREEN",
+    "color": "#ff0000",
+    "speed": 10,
+    "fontsize": 44,
+    "fontweight": "700",
+    "shadowcolorvalue": "rgba(0,0,0,0.5)"
+  },
+  "announcements_txt": {
+    "firstann": "WELCOME TO CARDBANK",
+    "secondann": "WELCOME TO CARDBANK ISLAMIC",
+    "thirdann": "WELCOME TO PHILIPPINES"
+  },
+  "activated": {
+    "ann1": "0",
+    "ann2": "1",
+    "ann3": "1"
+  },
+  "clock_data": {
+    "color": "black",
+    "bgclockcolor": "yellow"
+  }
+}

@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>COUNTER: [Counter ID] -> [Counter Group]</title>
+    <link rel="stylesheet" href="/admin1/style.css">
+</head>
+<body onselectstart="return false">
+    <div class="main_container">
+        <!-- HEADER -->
+        <div class="firstRow">
+            <div class="ServiceHead">SERVICE</div>
+            <div class="HeldHead same1"></div>
+            <div class="LastCalledHead same1"></div>
+            <div class="TicketHead same1"></div>
+            <div class="CallHead same1"></div>
+        </div>
+
+        <!-- BODY -->
+        <div class="secondRow">
+            <div class="firstSubrow2"></div>
+            <div class="secondSubrow2">
+                <div class="callbtndiv">
+                    <button class="callall special_tag" id="callall">MANUAL CALL</button>
+                    <button class="callall" id="autocall">AUTO CALL</button>
+                </div>
+                <button class="backto_login">Logout</button>
+            </div>
+        </div>
+
+        <!-- FOOTER -->
+        <div class="thirdRow">
+            <div class="thirdrowsub">
+                <div class="ticknTime">
+                    <div class="ticketServe" id="ticketServe">Serving Tickets</div>
+                    <div class="theTimer" id="timer_cage">00:00</div>
+                </div>
+                <div class="returnmain">
+                    <div class="returnbutton" id="returned">Returned Ticket</div>
+                </div>
+            </div>
+            <div class="btnOPT">
+                <div class="first_opt_row">
+                    <button class="recall_btn opt_btn opt_blocker" disabled>RECALL</button>
+                    <button class="hold_btn opt_btn opt_blocker" disabled>HOLD</button>
+                    <button class="finish_btn opt_btn opt_blocker" disabled>FINISH</button>
+                </div>
+                <div class="second_opt_row">
+                    <button class="void_btn opt_btn opt_blocker" disabled>VOID</button>
+                    <button class="forward_btn opt_btn opt_blocker" disabled>FORWARD</button>
+                    <button class="hist_btn opt_btn" id="historyBtn">HISTORY</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FORWARD popup -->
+        <div id="popup" style="display:none;">
+            <div>Ticket: <span id="popup_service" style="color:lime;">Service</span> <span id="popup_ticket" style="color:lime; font-weight:900; font-size:25px;">001</span></div>
+            <div>From Counter: <span id="popup_counter" style="color:lime;">Counter 1</span></div>
+            <p class="headsms">Message</p>
+            <div class="thesms" id="thesms">No Message</div>
+            <div style="margin-top:10px;">
+                <button class="poi" onclick="declineForward()">Decline</button>
+                <button class="poi" onclick="acceptForward()">Accept</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    let activeTicket = null;
+    let lastCalledTickets = {};
+    let timerInterval = null;
+    let autoCallInterval = null;
+    let pollingInterval = null;
+
+    const host = window.location.origin;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const counterId = localStorage.getItem('counter_id');
+        if (!counterId) {
+            window.location.href = '/admin1/login.html';
+            return;
+        }
+
+        const storedLastCalled = localStorage.getItem('lastCalledTickets');
+        if (storedLastCalled) {
+            lastCalledTickets = JSON.parse(storedLastCalled);
+        }
+
+        document.title = `COUNTER: ${counterId} -> Transactions`;
+        fetchServices(counterId).then(() => {
+            updateTransactionCounts();
+            startPollingTickets(counterId);
+            const storedTicket = localStorage.getItem('activeTicket');
+            if (storedTicket) {
+                activeTicket = JSON.parse(storedTicket);
+                checkTicketStatus(activeTicket.id, activeTicket);
+            }
+            const calledTicket = localStorage.getItem('calledTicket');
+            if (calledTicket) {
+                const ticketData = JSON.parse(calledTicket);
+                const newTicket = {
+                    id: ticketData.ticket,
+                    service: ticketData.service,
+                    ticket: ticketData.ticket_number,
+                    sub_notes: ticketData.sub_notes
+                };
+                checkTicketStatus(newTicket.id, newTicket);
+                localStorage.removeItem('calledTicket');
+            }
+            window.addEventListener('message', handleMessages);
+        }).catch(error => {
+            console.error('Error initializing services:', error);
+            alert('Failed to load services. Please check your connection and try again.');
+        });
+    });
+
+    function handleMessages(event) {
+        if (event.data.type === 'ticketForwarded') {
+            const ticketId = event.data.ticketId;
+            if (activeTicket && activeTicket.id == ticketId) {
+                checkTicketStatus(ticketId, activeTicket);
+            }
+        } else if (event.data.type === 'historyClosed') {
+            if (activeTicket) {
+                checkTicketStatus(activeTicket.id, activeTicket);
+            }
+        }
+    }
+
+    function checkTicketStatus(ticketId, ticket) {
+        fetch(`${host}/caller/check-ticket-status/${ticketId}`)
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                console.log(`Ticket ${ticketId} status check:`, data);
+                if (data.success && (data.status === 'calling' || data.status === 'called')) {
+                    fetch(`${host}/caller/ticket-details/${ticketId}`)
+                        .then(detailRes => detailRes.json())
+                        .then(detailData => {
+                            if (detailData.success) {
+                                activeTicket = {
+                                    id: ticketId,
+                                    service: detailData.ticket.service || ticket.service || 'Unknown',
+                                    ticket: detailData.ticket.ticket_number,
+                                    sub_notes: detailData.ticket.sub_notes || ticket.sub_notes || 'Unknown'
+                                };
+                                console.log(`Active ticket updated:`, activeTicket);
+                                lastCalledTickets[activeTicket.sub_notes] = activeTicket;
+                                localStorage.setItem('lastCalledTickets', JSON.stringify(lastCalledTickets));
+                                localStorage.setItem('activeTicket', JSON.stringify(activeTicket));
+                                displayCalledTicket(activeTicket.sub_notes, activeTicket.service, activeTicket.ticket, data.recall_check);
+                                updateTicketServe();
+                                let initialSeconds = 0;
+                                if (data.status === 'called' && data.start_time) {
+                                    const now = new Date();
+                                    const startDateTime = new Date(`${data.date}T${data.start_time}`);
+                                    if (!isNaN(startDateTime.getTime())) {
+                                        initialSeconds = Math.max(0, Math.floor((now - startDateTime) / 1000));
+                                    }
+                                }
+                                startTimer(initialSeconds);
+                                enableTicketButtons();
+                            } else {
+                                console.error(`Failed to fetch ticket details for ${ticketId}:`, detailData.message);
+                                activeTicket = null;
+                                localStorage.removeItem('activeTicket');
+                                updateTicketServe();
+                                stopTimer();
+                                disableTicketButtons();
+                            }
+                        })
+                        .catch(err => {
+                            console.error(`Error fetching ticket details for ${ticketId}:`, err.message);
+                            activeTicket = null;
+                            localStorage.removeItem('activeTicket');
+                            updateTicketServe();
+                            stopTimer();
+                            disableTicketButtons();
+                        });
+                } else {
+                    console.warn(`Ticket ${ticketId} not in calling or called status:`, data.status);
+                    activeTicket = null;
+                    localStorage.removeItem('activeTicket');
+                    updateTicketServe();
+                    stopTimer();
+                    disableTicketButtons();
+                    if (ticket.sub_notes in lastCalledTickets) {
+                        delete lastCalledTickets[ticket.sub_notes];
+                        localStorage.setItem('lastCalledTickets', JSON.stringify(lastCalledTickets));
+                        const serviceKey = ticket.sub_notes.toUpperCase().replace(/\s+/g, '_');
+                        const calledElement = document.getElementById(`thecalled_${serviceKey}`);
+                        if (calledElement) {
+                            calledElement.textContent = 'ticket';
+                        }
+                    }
+                }
+            })
+            .catch(err => {
+                console.error(`Error checking ticket status for ${ticketId}:`, err.message);
+                activeTicket = null;
+                localStorage.removeItem('activeTicket');
+                updateTicketServe();
+                stopTimer();
+                disableTicketButtons();
+            });
+    }
+
+    function displayCalledTicket(sub_notes, serviceDisplay, ticketNumber, recallCheck = 0) {
+        const serviceKey = sub_notes.toUpperCase().replace(/\s+/g, '_');
+        const calledElement = document.getElementById(`thecalled_${serviceKey}`);
+        if (calledElement) {
+            calledElement.textContent = `${serviceDisplay} ${ticketNumber}${recallCheck === 1 ? ' (Recalled)' : ''}`;
+        } else {
+            console.warn(`Element thecalled_${serviceKey} not found for sub_notes: ${sub_notes}`);
+        }
+        updateTransactionCounts();
+    }
+
+    function fetchServices(counterId) {
+        return fetch(`${host}/caller/counter-service/${counterId}`)
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    renderServices(data.services);
+                } else {
+                    throw new Error('Failed to retrieve services: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching services:', error.message);
+                throw error;
+            });
+    }
+
+    function renderServices(services) {
+        const serviceContainer = document.querySelector('.firstSubrow2');
+        serviceContainer.innerHTML = '';
+
+        services.forEach((service, index) => {
+            const serviceKey = service.toUpperCase().replace(/\s+/g, '_');
+            const idSuffix = serviceKey;
+
+            const serviceHTML = `
+                <div class="serve_cont">
+                    <div class="theservice">${service}</div>
+                    <button class="theHeld" id="theHeld_${serviceKey}" onclick="viewHeldTickets('${service}')">0</button>
+                    <div class="thecalled" id="thecalled_${idSuffix}"></div>
+                    <input type="text" hidden>
+                    <input type="text" hidden>
+                    <div class="theavailable" id="theavailable_${idSuffix}"></div>
+                    <div class="caller_btn_cont">
+                        <button class="call_btn_reg call_blocker" id="call_btnid_${idSuffix}_reg" onclick="callTicket('${service}', 'regular')" style="background-color: skyblue;color: white;">R</button>
+                        <button class="call_btn_prio call_blocker2" id="call_btnid_${idSuffix}_prio" onclick="callTicket('${service}', 'priority')" style="background-color: red;color: white;">P</button>
+                    </div>
+                </div>
+            `;
+            serviceContainer.insertAdjacentHTML('beforeend', serviceHTML);
+
+            if (lastCalledTickets[service]) {
+                checkTicketStatus(lastCalledTickets[service].id, lastCalledTickets[service]);
+            }
+        });
+    }
+
+    function viewHeldTickets(service) {
+        const counterId = localStorage.getItem('counter_id');
+        const heldElement = document.getElementById(`theHeld_${service.toUpperCase().replace(/\s+/g, '_')}`);
+        const heldCount = parseInt(heldElement.textContent) || 0;
+        if (heldCount > 0) {
+            localStorage.setItem('selectedService', service);
+            window.location.href = '/admin1/holdticket.html';
+        } else {
+            alert('No held tickets for this service.');
+        }
+    }
+
+    function startPollingTickets(counterId) {
+        if (pollingInterval) {
+            clearInterval(pollingInterval);
+        }
+        pollingInterval = setInterval(() => {
+            updateTransactionCounts(counterId);
+        }, 5000);
+    }
+
+    function stopPollingTickets() {
+        if (pollingInterval) {
+            clearInterval(pollingInterval);
+            pollingInterval = null;
+        }
+    }
+
+    function updateTransactionCounts(counterId) {
+        if (!counterId) counterId = localStorage.getItem('counter_id');
+        fetch(`${host}/caller/available-tickets/${counterId}`)
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    document.querySelectorAll('.theavailable').forEach(element => {
+                        element.textContent = '0';
+                    });
+                    const ticketCounts = {};
+                    data.tickets.forEach(ticket => {
+                        if (['pending', 'received'].includes(ticket.status)) {
+                            if (!(ticket.forward_stat == 1 && ticket.forwarded_from == counterId && ticket.forwarded_to != counterId)) {
+                                ticketCounts[ticket.sub_notes] = (ticketCounts[ticket.sub_notes] || 0) + 1;
+                            }
+                        }
+                    });
+                    Object.entries(ticketCounts).forEach(([service, count]) => {
+                        const serviceKey = service.toUpperCase().replace(/\s+/g, '_');
+                        const element = document.getElementById(`theavailable_${serviceKey}`);
+                        if (element) {
+                            element.textContent = `${count}`;
+                        } else {
+                            console.warn(`Element theavailable_${serviceKey} not found for service: ${service}`);
+                        }
+                    });
+                    fetch(`${host}/caller/held-tickets/${counterId}?status=hold`)
+                        .then(response => {
+                            if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                            return response.json();
+                        })
+                        .then(heldData => {
+                            if (heldData.success) {
+                                document.querySelectorAll('.theHeld').forEach(element => {
+                                    element.textContent = '0';
+                                });
+                                heldData.tickets.forEach(ticket => {
+                                    const serviceKey = ticket.sub_notes.toUpperCase().replace(/\s+/g, '_');
+                                    const heldElement = document.getElementById(`theHeld_${serviceKey}`);
+                                    if (heldElement) {
+                                        heldElement.textContent = parseInt(heldElement.textContent || 0) + 1;
+                                    }
+                                });
+                            } else {
+                                console.error('Failed to get held tickets:', heldData.message);
+                            }
+                        })
+                        .catch(err => console.error('Error fetching held ticket counts:', err.message));
+                } else {
+                    console.error('Failed to get available tickets:', data.message);
+                }
+            })
+            .catch(err => console.error('Fetch error:', err.message));
+    }
+
+    function startTimer(initialSeconds = 0) {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+        }
+        let seconds = initialSeconds;
+        const minutes = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        document.getElementById('timer_cage').textContent = 
+            `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        timerInterval = setInterval(() => {
+            seconds++;
+            const minutes = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            document.getElementById('timer_cage').textContent = 
+                `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }, 1000);
+    }
+
+    function stopTimer() {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            document.getElementById('timer_cage').textContent = '00:00';
+        }
+    }
+
+    function callTicket(service, type) {
+        if (activeTicket) {
+            alert('Please finish the current ticket before calling another.');
+            return;
+        }
+        const counterId = localStorage.getItem('counter_id');
+        const url = `${host}/caller/call-ticket/${counterId}?type=${type}${service ? '&service=' + encodeURIComponent(service) : ''}`;
+        
+        // Show temporary "calling" message
+        const callingModal = document.createElement('div');
+        callingModal.id = 'callingModal';
+        callingModal.className = 'modaly';
+        callingModal.innerHTML = `
+            <div class="modal-contenty">
+                <span class="close"><p>Calling ticket...</p></span>
+            </div>
+        `;
+        document.body.appendChild(callingModal);
+        callingModal.style.display = 'block';
+
+        fetch(url)
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.message || `HTTP error! Status: ${response.status}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    activeTicket = {
+                        id: data.ticket,
+                        service: data.service,
+                        ticket: data.ticket_number,
+                        sub_notes: data.sub_notes
+                    };
+                    lastCalledTickets[activeTicket.sub_notes] = activeTicket;
+                    localStorage.setItem('activeTicket', JSON.stringify(activeTicket));
+                    localStorage.setItem('lastCalledTickets', JSON.stringify(lastCalledTickets));
+                    displayCalledTicket(activeTicket.sub_notes, activeTicket.service, activeTicket.ticket);
+                    updateTicketServe();
+                    startTimer();
+
+                    // Delay setting to 'called' to allow 'calling' state to persist
+                    setTimeout(() => {
+                        fetch(`${host}/caller/check-ticket-status/${activeTicket.id}`)
+                            .then(res => {
+                                if (!res.ok) {
+                                    throw new Error(`HTTP error! Status: ${res.status}`);
+                                }
+                                return res.json();
+                            })
+                            .then(statusData => {
+                                if (statusData.success && statusData.status === 'calling') {
+                                    fetch(`${host}/caller/set-called/${activeTicket.id}`)
+                                        .then(res => {
+                                            if (!res.ok) {
+                                                throw new Error(`HTTP error! Status: ${res.status}`);
+                                            }
+                                            return res.json();
+                                        })
+                                        .then(setData => {
+                                            callingModal.style.display = 'none';
+                                            if (setData.success) {
+                                                console.log(`Ticket ${activeTicket.id} set to called successfully`);
+                                                enableTicketButtons();
+                                            } else {
+                                                console.warn(`Failed to set ticket ${activeTicket.id} to called: ${setData.message}`);
+                                                enableTicketButtons();
+                                            }
+                                        })
+                                        .catch(err => {
+                                            console.warn(`Error setting ticket ${activeTicket.id} to called: ${err.message}`);
+                                            callingModal.style.display = 'none';
+                                            enableTicketButtons();
+                                        });
+                                } else {
+                                    console.log(`Ticket ${activeTicket.id} not in calling status, skipping set-called: ${statusData.status}`);
+                                    callingModal.style.display = 'none';
+                                    enableTicketButtons();
+                                }
+                            })
+                            .catch(err => {
+                                console.warn(`Error checking ticket status for ${activeTicket.id}: ${err.message}`);
+                                callingModal.style.display = 'none';
+                                enableTicketButtons();
+                            });
+                    }, 2000); // 2-second delay to match manualcall.html
+                } else {
+                    callingModal.style.display = 'none';
+                    // alert('Failed to call ticket: ' + data.message);
+                }
+            })
+            .catch(err => {
+                console.error('Error calling ticket:', err.message);
+                callingModal.style.display = 'none';
+                alert('Error calling ticket: ' + err.message);
+            });
+    }
+
+    function clearCalledDisplay() {
+        document.querySelectorAll('.thecalled').forEach(element => {
+            element.textContent = 'ticket';
+        });
+        lastCalledTickets = {};
+        localStorage.setItem('lastCalledTickets', JSON.stringify(lastCalledTickets));
+    }
+
+    function updateTicketServe() {
+        const ticketServe = document.getElementById('ticketServe');
+        if (activeTicket) {
+            ticketServe.textContent = `${activeTicket.service} ${activeTicket.ticket}`;
+        } else {
+            ticketServe.textContent = 'Serving Tickets';
+        }
+    }
+
+    function enableTicketButtons() {
+        document.querySelectorAll('.opt_blocker').forEach(btn => btn.disabled = false);
+        document.getElementById('callall').disabled = true;
+        document.getElementById('autocall').disabled = true;
+        document.querySelectorAll('.call_blocker, .call_blocker2').forEach(btn => btn.disabled = true);
+    }
+
+    function disableTicketButtons() {
+        document.querySelectorAll('.opt_blocker').forEach(btn => btn.disabled = true);
+        document.getElementById('historyBtn').disabled = false;
+        document.getElementById('callall').disabled = false;
+        document.getElementById('autocall').disabled = false;
+        document.querySelectorAll('.call_blocker, .call_blocker2').forEach(btn => btn.disabled = false);
+        stopTimer();
+        updateTicketServe();
+        updateTransactionCounts();
+    }
+
+    document.getElementById('callall').addEventListener('click', () => {
+        if (!document.getElementById('callall').disabled) {
+            window.location.href = '/admin1/manualcall.html';
+        }
+    });
+
+    document.getElementById('autocall').addEventListener('click', () => {
+        if (!document.getElementById('autocall').disabled) {
+            if (autoCallInterval) {
+                clearInterval(autoCallInterval);
+                autoCallInterval = null;
+                document.getElementById('autocall').textContent = 'AUTO CALL';
+            } else {
+                if (activeTicket) {
+                    alert('Please finish the current ticket before enabling auto call.');
+                    return;
+                }
+                callTicket(null, 'auto');
+                autoCallInterval = setInterval(() => {
+                    if (!activeTicket) {
+                        callTicket(null, 'auto');
+                    }
+                }, 10000);
+                document.getElementById('autocall').textContent = 'STOP AUTO CALL';
+            }
+        }
+    });
+
+    let recallCount = 0;
+    let isAutoRecalling = false;
+
+    document.querySelector('.recall_btn').addEventListener('click', () => {
+        if (!activeTicket) {
+            alert('No active ticket to recall.');
+            return;
+        }
+        recallCount++;
+        console.log(`Recall button clicked. Desired recall count: ${recallCount}`);
+        initiateRecall(activeTicket.id);
+    });
+
+    function initiateRecall(ticketId) {
+        if (isAutoRecalling) {
+            console.log('Auto-recall already in progress, queuing additional recall.');
+            return;
+        }
+        isAutoRecalling = true;
+        checkAndRecallTicket(ticketId);
+    }
+
+    function checkAndRecallTicket(ticketId) {
+        fetch(`${host}/caller/check-ticket-status/${ticketId}`)
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (!data.success) {
+                    console.error(`Failed to check ticket status for ${ticketId}:`, data.message);
+                    alert('Error checking ticket status: ' + data.message);
+                    isAutoRecalling = false;
+                    recallCount = 0;
+                    return;
+                }
+                console.log(`Ticket ${ticketId} status: ${data.status}, recall_check: ${data.recall_check}`);
+                if (data.status === 'called' && recallCount > (data.recall_check || 0)) {
+                    performRecall(ticketId);
+                } else if (data.status === 'calling' || data.status === 'called') {
+                    setTimeout(() => checkAndRecallTicket(ticketId), 1000);
+                } else {
+                    console.warn(`Ticket ${ticketId} cannot be recalled. Status: ${data.status}`);
+                    isAutoRecalling = false;
+                    recallCount = 0;
+                }
+            })
+            .catch(err => {
+                console.error('Error checking ticket status:', err.message);
+                alert('Error checking ticket status: ' + err.message);
+                isAutoRecalling = false;
+                recallCount = 0;
+            });
+    }
+
+    function performRecall(ticketId) {
+        fetch(`${host}/caller/recall-ticket`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                id: ticketId,
+                counter_id: localStorage.getItem('counter_id')
+            })
+        })
+        .then(response => {
+            if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                console.log(`Ticket ${ticketId} recalled successfully. Recall count: ${data.recall_check}`);
+                activeTicket = {
+                    id: data.ticket,
+                    service: data.service,
+                    ticket: data.ticket_number,
+                    sub_notes: data.sub_notes
+                };
+                localStorage.setItem('activeTicket', JSON.stringify(activeTicket));
+                lastCalledTickets[activeTicket.sub_notes] = activeTicket;
+                localStorage.setItem('lastCalledTickets', JSON.stringify(lastCalledTickets));
+                displayCalledTicket(activeTicket.sub_notes, activeTicket.service, activeTicket.ticket, data.recall_check);
+                updateTicketServe();
+                recallCount--;
+                if (recallCount > 0) {
+                    setTimeout(() => checkAndRecallTicket(ticketId), 1000);
+                } else {
+                    isAutoRecalling = false;
+                }
+            } else {
+                console.error('Failed to recall ticket:', data.message);
+                alert('Failed to recall ticket: ' + data.message);
+                isAutoRecalling = false;
+                recallCount = 0;
+            }
+        })
+        .catch(err => {
+            console.error('Error recalling ticket:', err.message);
+            alert('Error recalling ticket: ' + err.message);
+            isAutoRecalling = false;
+            recallCount = 0;
+        });
+    }
+
+    document.querySelector('.hold_btn').addEventListener('click', () => {
+        if (!activeTicket) return;
+        fetch(`${host}/caller/hold-ticket`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                ticket_id: activeTicket.id,
+                counter_id: localStorage.getItem('counter_id')
+            })
+        })
+        .then(response => {
+            if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                const serviceKey = activeTicket.sub_notes.toUpperCase().replace(/\s+/g, '_');
+                const heldElement = document.getElementById(`theHeld_${serviceKey}`);
+                if (heldElement) {
+                    heldElement.textContent = parseInt(heldElement.textContent || 0) + 1;
+                }
+                activeTicket = null;
+                localStorage.removeItem('activeTicket');
+                clearCalledDisplay();
+                updateTicketServe();
+                disableTicketButtons();
+            } else {
+                alert('Failed to hold ticket: ' + data.message);
+            }
+        })
+        .catch(err => {
+            console.error('Error holding ticket:', err.message);
+            alert('Error holding ticket: ' + err.message);
+        });
+    });
+
+    document.querySelector('.finish_btn').addEventListener('click', () => {
+        if (!activeTicket) return;
+        fetch(`${host}/caller/finish-ticket`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ticket_id: activeTicket.id })
+        })
+        .then(response => {
+            if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                activeTicket = null;
+                localStorage.removeItem('activeTicket');
+                updateTicketServe();
+                disableTicketButtons();
+            } else {
+                alert('Failed to finish ticket: ' + data.message);
+            }
+        })
+        .catch(err => {
+            console.error('Error finishing ticket:', err.message);
+            alert('Error finishing ticket: ' + err.message);
+        });
+    });
+
+    document.querySelector('.void_btn').addEventListener('click', () => {
+        if (!activeTicket) {
+            alert('No active ticket to void.');
+            return;
+        }
+        const counterId = localStorage.getItem('counter_id');
+        localStorage.setItem('voidTicket', JSON.stringify(activeTicket));
+        window.location.href = `/admin1/void.html?tickida=${activeTicket.id}&ticket_senda=${encodeURIComponent(activeTicket.ticket)}&ida=${counterId}`;
+    });
+
+    document.querySelector('.forward_btn').addEventListener('click', () => {
+        if (!activeTicket) {
+            alert('No active ticket to forward.');
+            return;
+        }
+        if (!activeTicket.ticket) {
+            fetch(`${host}/caller/ticket-details/${activeTicket.id}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.ticket.ticket_number) {
+                        activeTicket.ticket = data.ticket.ticket_number;
+                        localStorage.setItem('activeTicket', JSON.stringify(activeTicket));
+                        proceedWithForward();
+                    } else {
+                        alert('Ticket number not available for forwarding. Please try again.');
+                        console.error('Failed to fetch ticket number:', data.message);
+                    }
+                })
+                .catch(err => {
+                    console.error('Error fetching ticket details for forwarding:', err.message);
+                    alert('Error fetching ticket details: ' + err.message);
+                });
+        } else {
+            proceedWithForward();
+        }
+    });
+
+    function proceedWithForward() {
+        const validSubNotes = ['DEPOSIT', 'WITHDRAWAL', 'OTHER TRANSACTION'];
+        if (!validSubNotes.includes(activeTicket.sub_notes)) {
+            alert(`Invalid sub_notes value: ${activeTicket.sub_notes}. Please contact support.`);
+            console.error(`Invalid ticket ${activeTicket.id}: ${activeTicket.sub_notes}`);
+            return;
+        }
+        const counterId = localStorage.getItem('counter_id');
+        const ticketId = activeTicket.id;
+        const ticketSend = encodeURIComponent(activeTicket.ticket);
+        const grpCntr = encodeURIComponent(activeTicket.sub_notes);
+        window.open(`http://localhost:5000/admin1/forward.html?id=${counterId}&ticket_send=${ticketSend}&tickid=${ticketId}&grp_cntr=${grpCntr}`, 'Forward Ticket', 'width=600,height=400,menubar=no,toolbar=no,location=no');
+    }
+
+    document.getElementById('historyBtn').addEventListener('click', () => {
+        const counterId = localStorage.getItem('counter_id');
+        window.location.href = `/admin1/history.html?counter_id=${counterId}`;
+    });
+
+    document.querySelector('.backto_login').addEventListener('click', () => {
+        localStorage.removeItem('counter_id');
+        localStorage.removeItem('activeTicket');
+        localStorage.removeItem('voidTicket');
+        localStorage.removeItem('lastCalledTickets');
+        localStorage.removeItem('lastResetDate');
+        stopPollingTickets();
+        window.location.href = '/admin1/login.html';
+    });
+
+    function acceptForward() {
+        if (activeTicket) {
+            fetch(`${host}/caller/accept-forward`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ticket_id: activeTicket.id, counter_id: localStorage.getItem('counter_id') })
+            })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    document.getElementById('popup').style.display = 'none';
+                    lastCalledTickets[activeTicket.sub_notes] = activeTicket;
+                    localStorage.setItem('lastCalledTickets', JSON.stringify(lastCalledTickets));
+                    displayCalledTicket(activeTicket.sub_notes, activeTicket.service, activeTicket.ticket);
+                    localStorage.setItem('activeTicket', JSON.stringify(activeTicket));
+                } else {
+                    alert('Failed to accept forward: ' + data.message);
+                }
+            })
+            .catch(err => {
+                console.error('Error accepting forward:', err.message);
+                alert('Error accepting forward: ' + err.message);
+            });
+        }
+    }
+
+    function declineForward() {
+        document.getElementById('popup').style.display = 'none';
+    }
+
+    function receivePopupData(ticketId) {
+        if (activeTicket) {
+            alert('Please finish the current ticket before calling another.');
+            return;
+        }
+        const counterId = localStorage.getItem('counter_id');
+        fetch(`${host}/caller/call-ticket-by-id/${ticketId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ counter_id: counterId })
+        })
+        .then(response => response.json())
+        .then(data => {
+            console.log(`Receive popup data for ticket ${ticketId}:`, data);
+            if (data.success) {
+                fetch(`${host}/caller/check-ticket-status/${ticketId}`)
+                    .then(res => res.json())
+                    .then(ticketData => {
+                        if (ticketData.success) {
+                            fetch(`${host}/caller/ticket-details/${ticketId}`)
+                                .then(detailRes => detailRes.json())
+                                .then(detailData => {
+                                    if (detailData.success) {
+                                        activeTicket = {
+                                            id: ticketId,
+                                            service: detailData.ticket.service || 'Manual',
+                                            ticket: detailData.ticket.ticket_number,
+                                            sub_notes: detailData.ticket.sub_notes || 'Manual'
+                                        };
+                                        console.log(`Active ticket set in receivePopupData:`, activeTicket);
+                                        lastCalledTickets[activeTicket.sub_notes] = activeTicket;
+                                        localStorage.setItem('activeTicket', JSON.stringify(activeTicket));
+                                        localStorage.setItem('lastCalledTickets', JSON.stringify(lastCalledTickets));
+                                        displayCalledTicket(activeTicket.sub_notes, activeTicket.service, activeTicket.ticket);
+                                        updateTicketServe();
+                                        startTimer();
+                                        enableTicketButtons();
+                                    } else {
+                                        console.error(`Failed to fetch ticket details for ${ticketId}:`, detailData.message);
+                                        alert('Error fetching ticket details: ' + data.message);
+                                    }
+                                })
+                                .catch(err => {
+                                    console.error(`Error fetching ticket details for ${ticketId}:`, err.message);
+                                    alert('Error fetching ticket details: ' + err.message);
+                                });
+                        } else {
+                            console.error(`Failed to check ticket status for ${ticketId}:`, ticketData.message);
+                            alert('Error checking ticket status: ' + ticketData.message);
+                        }
+                    })
+                    .catch(err => {
+                        console.error(`Error checking ticket status for ${ticketId}:`, err.message);
+                        alert('Error checking ticket status: ' + err.message);
+                    });
+            } else {
+                console.error(`Error calling ticket ${ticketId}:`, data.message);
+                alert('Error calling ticket: ' + data.message);
+            }
+        })
+        .catch(err => {
+            console.error(`Error calling ticket ${ticketId}:`, err.message);
+            alert('Error calling ticket: ' + err.message);
+        });
+    }
+    </script>
+</body>
+</html>

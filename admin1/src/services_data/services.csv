@@ -1,0 +1,4 @@
+id,service_name,service_name_short,service_initial,service_priority,status,cntr_grp,service_group
+123,DEPOSIT,DEPOSIT,R-DE,P-DE,2,Deposit,VP
+124,WITHDRAWAL,WITHDRAWAL,R-W,P-W,2,Withdrawal,VP
+125,"OTHER TRANSACTION",OTHER,R-O,P-O,2,Others,VP

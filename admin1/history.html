@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HISTORY</title>
+    <style>
+        .container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+        }
+
+        .pop-up {
+            background-color: lightslategrey;
+            width: 100%;
+            height: 100%;
+            border-radius: 5px;
+            box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .history {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .nav-tab {
+            position: relative;
+            width: 100%;
+            font-size: 12px;
+            height: 15%;
+            background-color: white;
+            display: flex;
+            flex-direction: row;
+        }
+
+        .nav {
+            position: relative;
+            width: 20%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid black;
+            font-family: Cambria, Cochin, Georgia, Times, "Times New Roman", serif;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .nav:hover {
+            background-color: #e0e0e0;
+        }
+
+        .serving.nav {
+            background-color: rgb(190, 190, 185);
+        }
+
+        .row-header {
+            position: sticky;
+            top: 0px;
+            left: 0px;
+            z-index: 1000;
+            width: 100%;
+            height: 30px;
+            display: flex;
+        }
+
+        .label {
+            position: relative;
+            width: 50%;
+            transform: scale(0.97);
+            height: 100%;
+            background-color: rgb(3, 62, 117);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-family: Cambria, Cochin, Georgia, Times, "Times New Roman", serif;
+            font-weight: 800;
+            font-size: 12px;
+            letter-spacing: 4px;
+            border-radius: 4px;
+            box-shadow: 2px 2px 2px black;
+        }
+
+        .contents {
+            position: absolute;
+            top: 15%;
+            left: 0px;
+            right: 0px;
+            bottom: 0px;
+            background-color: rgb(190, 190, 185);
+            overflow: auto;
+        }
+
+        .row {
+            position: relative;
+            width: 100%;
+            height: auto;
+            display: flex;
+        }
+
+        .item {
+            position: relative;
+            width: 50%;
+            transform: scale(0.97);
+            height: 100%;
+            background-color: rgb(255, 191, 0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: black;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            font-weight: 600;
+            font-size: 12px;
+            letter-spacing: 1px;
+            margin-top: 1%;
+            border-radius: 4px;
+            box-shadow: 2px 2px 2px black;
+        }
+
+        .item:nth-child(1) {
+            justify-content: left;
+            text-indent: 10px;
+        }
+
+        .close-btn {
+            position: absolute;
+            bottom: 0px;
+            right: 1%;
+            border: none;
+            background-color: #ccc;
+            color: black;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 5px;
+            margin-top: 15px;
+            cursor: pointer;
+            padding: 5px 10px;
+            height: 40px;
+            width: 60px;
+            box-shadow: 3px 3px 3px rgba(0, 0, 0, 0.5);
+        }
+
+        .close-btn:hover {
+            transform: translate(2px, 2px);
+            background-color: red;
+            color: black;
+        }
+
+        .close-btn:active {
+            box-shadow: 4px 4px 4px inset black;
+            transition: box-shadow 0.1s ease-in-out;
+        }
+
+        .row-header.three-columns .label {
+            width: 33.33%;
+        }
+
+        .row-header.four-columns .label {
+            width: 25%;
+        }
+
+        .row.three-columns .item {
+            width: 33.33%;
+        }
+
+        .row.four-columns .item {
+            width: 25%;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+            color: #555;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="pop-up">
+            <div class="history">
+                <div class="nav-tab">
+                    <div class="serving nav" data-endpoint="/caller/serving-transactions">Serving</div>
+                    <div class="pending nav" data-endpoint="/caller/pending-transactions">Pending</div>
+                    <div class="finished nav" data-endpoint="/caller/finished-transactions">Finished</div>
+                    <div class="forwarded nav" data-endpoint="/caller/forwarded-transactions">Forwarded</div>
+                    <div class="voided nav" data-endpoint="/caller/voided-transactions">Voided</div>
+                </div>
+                <div class="contents"><p class="loading">Loading...</p></div>
+            </div>
+            <button type="button" class="close-btn" onclick="closeHistory()">Close</button>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const counterId = urlParams.get('counter_id');
+        
+        if (!counterId) {
+            alert('Missing counter_id parameter. Returning to caller page.');
+            window.location.href = '/admin1/caller.html';
+            return;
+        }
+
+        console.log('Counter ID:', counterId);
+
+        // Validate counter_id
+        fetch(`http://localhost:5000/caller/counter-service/${counterId}`)
+            .then(response => {
+                if (!response.ok) {
+                    return response.text().then(text => {
+                        try {
+                            const data = JSON.parse(text);
+                            throw new Error(data.message || `HTTP error! Status: ${response.status}`);
+                        } catch {
+                            throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}`);
+                        }
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (!data.success) {
+                    alert(`Invalid counter_id: ${data.message}. Returning to caller page.`);
+                    window.location.href = '/admin1/caller.html';
+                    return;
+                }
+                setupNavListeners(counterId);
+                document.querySelector('.serving').click();
+            })
+            .catch(err => {
+                console.error('Error validating counter_id:', err.message);
+                alert(`Error validating counter_id: ${err.message}`);
+                window.location.href = '/admin1/caller.html';
+            });
+    });
+
+    function setupNavListeners(counterId) {
+        const navItems = document.querySelectorAll('.nav');
+        const contents = document.querySelector('.contents');
+
+        navItems.forEach(item => {
+            item.addEventListener('click', function() {
+                navItems.forEach(nav => nav.style.backgroundColor = 'white');
+                this.style.backgroundColor = 'rgb(190, 190, 185)';
+
+                const endpoint = this.dataset.endpoint + `/${counterId}`;
+                console.log('Fetching from endpoint:', `http://localhost:5000${endpoint}`);
+                contents.innerHTML = '<p class="loading">Loading...</p>';
+
+                fetch(`http://localhost:5000${endpoint}`)
+                    .then(response => {
+                        if (!response.ok) {
+                            return response.text().then(text => {
+                                try {
+                                    const data = JSON.parse(text);
+                                    throw new Error(data.message || `HTTP error! Status: ${response.status}`);
+                                } catch {
+                                    throw new Error(`Server returned non-JSON response (Status: ${response.status}): ${text.substring(0, 100)}`);
+                                }
+                            });
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        console.log('API Response:', data);
+                        let html = '';
+                        if (!data.success) {
+                            html = `<p>Error: ${data.message || 'Failed to load data'}</p>`;
+                        } else if (!data.transactions || data.transactions.length === 0) {
+                            html = ``; // No message, empty content
+                        } else {
+                            if (this.classList.contains('serving')) {
+                                html = `
+                                    <div class="row-header three-columns">
+                                        <div class="label">TICKET</div>
+                                        <div class="label">TIME</div>
+                                        <div class="label">COUNTER</div>
+                                    </div>`;
+                                data.transactions.forEach(row => {
+                                    html += `
+                                        <div class="row three-columns">
+                                            <div class="item">${row.ticket || 'N/A'}</div>
+                                            <div class="item">${row.time || 'N/A'}</div>
+                                            <div class="item">${row.counter || 'N/A'}</div>
+                                        </div>`;
+                                });
+                            } else if (this.classList.contains('pending')) {
+                                html = `
+                                    <div class="row-header">
+                                        <div class="label">TICKET</div>
+                                        <div class="label">TIME</div>
+                                    </div>`;
+                                data.transactions.forEach(row => {
+                                    html += `
+                                        <div class="row">
+                                            <div class="item">${row.ticket || 'N/A'}</div>
+                                            <div class="item">${row.time || 'N/A'}</div>
+                                        </div>`;
+                                });
+                            } else if (this.classList.contains('finished')) {
+                                html = `
+                                    <div class="row-header three-columns">
+                                        <div class="label">TICKET</div>
+                                        <div class="label">FINISH TIME</div>
+                                        <div class="label">COUNTER</div>
+                                    </div>`;
+                                data.transactions.forEach(row => {
+                                    html += `
+                                        <div class="row three-columns">
+                                            <div class="item">${row.ticket || 'N/A'}</div>
+                                            <div class="item">${row.end_time || 'N/A'}</div>
+                                            <div class="item">${row.counter || 'N/A'}</div>
+                                        </div>`;
+                                });
+                            } else if (this.classList.contains('forwarded')) {
+                                html = `
+                                    <div class="row-header four-columns">
+                                        <div class="label">TICKET</div>
+                                        <div class="label">TIME</div>
+                                        <div class="label">FROM</div>
+                                        <div class="label">TO</div>
+                                    </div>`;
+                                data.transactions.forEach(row => {
+                                    html += `
+                                        <div class="row four-columns">
+                                            <div class="item">${row.ticket || 'N/A'}</div>
+                                            <div class="item">${row.time || 'N/A'}</div>
+                                            <div class="item">${row.from || 'N/A'}</div>
+                                            <div class="item">${row.to || 'N/A'}</div>
+                                        </div>`;
+                                });
+                            } else if (this.classList.contains('voided')) {
+                                html = `
+                                    <div class="row-header four-columns">
+                                        <div class="label">TICKET</div>
+                                        <div class="label">TIME</div>
+                                        <div class="label">COUNTER</div>
+                                        <div class="label">REASONS</div>
+                                    </div>`;
+                                data.transactions.forEach(row => {
+                                    html += `
+                                        <div class="row four-columns">
+                                            <div class="item">${row.ticket || 'N/A'}</div>
+                                            <div class="item">${row.time || 'N/A'}</div>
+                                            <div class="item">${row.counter || 'N/A'}</div>
+                                            <div class="item">${row.void_reasons || 'No reason'}</div>
+                                        </div>`;
+                                });
+                            }
+                        }
+                        contents.innerHTML = html;
+                    })
+                    .catch(error => {
+                        console.error('Error loading data:', error);
+                        contents.innerHTML = `<p>Error loading content: ${error.message}</p>`;
+                    });
+            });
+        });
+    }
+
+    function closeHistory() {
+        if (window.opener && !window.opener.closed) {
+            window.opener.postMessage({ type: 'historyClosed' }, '*');
+        }
+        window.location.href = '/admin1/caller.html';
+    }
+
+    function sendToMainWindow(data) {
+        if (window.opener && !window.opener.closed) {
+            window.opener.receivePopupData(data);
+        } else {
+            alert("Main window is closed or not accessible.");
+        }
+    }
+
+    function do_manual_call(id) {
+        sendToMainWindow(id);
+    }
+    </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+R-DE,1,finish,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:07:27,1,,,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:07:32,,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),0,DEPOSIT,,0,0,0
+R-DE,2,finish,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:07:27,1,,,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:07:35,,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),0,DEPOSIT,,0,0,0
+P-O,1,finish,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:07:28,1,,,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:08:19,,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),0,OTHER TRANSACTION,,0,0,0
+P-DE,1,finish,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:07:28,2,1,,Wed Oct 29 2025 00:00:00 GMT+0800 (Singapore Standard Time),11:06:01,,Wed Oct 29 2025 00:00:00 GMT+0800 (Singapore Standard Time),0,DEPOSIT,,0,0,0
+P-W,1,finish,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:07:28,1,,,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:07:41,,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),0,WITHDRAWAL,,0,0,0
+P-W,2,voided,Thu Oct 30 2025 00:00:00 GMT+0800 (Singapore Standard Time),10:07:28,2,,,Wed Oct 29 2025 00:00:00 GMT+0800 (Singapore Standard Time),11:06:12,,Invalid Date,0,WITHDRAWAL,,0,0,0

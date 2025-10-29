@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Update Marquee Settings</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        .first-column {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        .second-column {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            margin-right: 20px;
+            margin-left: -10px;
+        }
+
+        .third-column {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        .label-txt {
+            margin: 3.50px;
+            font-size: 20px;
+            font-weight: 900;
+        }
+
+        .colons {
+            display: flex;
+            flex-direction: column;
+            font-size: 20px;
+            font-weight: 900;
+            margin: 3.5px;
+        }
+
+        .modifier-groupa {
+            font-weight: 900;
+            margin: 5px;
+        }
+
+        .inputa {
+            justify-content: center;
+            text-align: center;
+            font-weight: 900;
+            width: 100%;
+        }
+
+        .selecta {
+            margin-left: 1px;
+            width: 100%;
+            background-color: white;
+            border: solid 1px gray;
+        }
+
+        .referenceYarne {
+            height: 35px;
+            width: 35px;
+            margin-left: 10px;
+            border: solid 1px black;
+            border-radius: 50px;
+        }
+
+        .new {
+            display: flex;
+            flex-direction: row;
+        }
+
+        #updateyarnse {
+            margin: 5px;
+            margin-left: -20px;
+            padding: 6px 12px;
+            font-weight: 700;
+            border-radius: 4px;
+            width: 190px;
+            cursor: pointer;
+            background-color: skyblue;
+            border-color: lightgray;
+            box-shadow: 4px 4px 4px black;
+            color: black;
+        }
+
+        #updateyarnse:hover {
+            background-color: limegreen;
+        }
+
+        #updateyarnse:active {
+            transition: 20s;
+            box-shadow: 2px 2px 2px inset black;
+        }
+    </style>
+</head>
+<body>
+    <div id="mod1">
+        <div class="first-column">
+            <label class="label-txt" for="ann_speed">Speed</label>
+            <label class="label-txt" for="ann_font_weight">Font Weight</label>
+            <label class="label-txt" for="ann_font_size">Font-size</label>
+            <label class="label-txt" for="ann_font_color">Announcement Font-color</label>
+            <label class="label-txt" for="ann_bg_color">Background-color</label>
+        </div>
+        <div class="second-column">
+            <div class="colons">:</div>
+            <div class="colons">:</div>
+            <div class="colons">:</div>
+            <div class="colons">:</div>
+            <div class="colons">:</div>
+        </div>
+        <div class="third-column">
+            <iframe hidden name="hiddenFrame123" class="hideme"></iframe>
+            <form method="post" action="/api/update-marquee" target="hiddenFrame123">
+                <div class="modifier-groupa">
+                    <input class="inputa" type="number" id="ann_speed" name="ann_speed">
+                </div>
+                <div class="modifier-groupa">
+                    <div class="selecta modifier-groupa">
+                        <select class="inputa selecta" id="ann_font_weight" name="ann_font_weight" style="background:none; border:0;">
+                            <option style="font-weight: 700;" value="100">Thin</option>
+                            <option style="font-weight: 700;" value="400">Normal</option>
+                            <option style="font-weight: 700;" value="700">Bold</option>
+                            <option style="font-weight: 700;" value="900">Heavy</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modifier-groupa">
+                    <input class="inputa" type="number" id="ann_font_size" name="ann_font_size">
+                </div>
+                <div class="modifier-groupa">
+                    <input class="inputa" type="color" id="ann_font_color" name="ann_font_color">
+                </div>
+                <div class="modifier-groupa">
+                    <div class="new">
+                        <input class="inputa" type="input" id="ann_bg_color" name="ann_bg_color" oninput="setrefa()">
+                        <div id="reference13" class="referenceYarne"></div>
+                    </div>
+                </div>
+                < compliments of Grok, created by xAI
+                <input id="updateyarnse" type="submit" name="update_marquee" value="Update">
+            </form>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        function setrefa() {
+            var reference13 = document.getElementById('reference13');
+            var bg_setrefa = document.getElementById('ann_bg_color').value;
+            reference13.style.backgroundColor = bg_setrefa;
+        }
+
+        $(document).ready(function() {
+            // Fetch current marquee settings
+            fetch('/api/announcements')
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.success) {
+                        console.error('Error fetching announcements:', data.error);
+                        return;
+                    }
+
+                    // Set form values
+                    $('#ann_speed').val(data.ann_data.speed);
+                    $('#ann_font_weight').val(data.ann_data.fontweight);
+                    $('#ann_font_size').val(data.ann_data.fontsize);
+                    $('#ann_font_color').val(data.ann_data.color);
+                    $('#ann_bg_color').val(data.ann_data.bgcolor);
+                    $('#reference13').css('backgroundColor', data.ann_data.bgcolor);
+                })
+                .catch(err => console.error('Fetch error:', err));
+
+            // Handle form submission
+            $('form').on('submit', function(e) {
+                e.preventDefault();
+                $.ajax({
+                    url: '/api/update-marquee',
+                    method: 'POST',
+                    data: $(this).serialize(),
+                    success: function(response) {
+                        if (response.success) {
+                            modalOpen('modal', 'card', '400px', '100px', '/admin1/src/html/ann_update_ok.html');
+                        } else {
+                            console.error('Error updating marquee:', response.error);
+                        }
+                    },
+                    error: function(err) {
+                        console.error('Error updating marquee:', err);
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

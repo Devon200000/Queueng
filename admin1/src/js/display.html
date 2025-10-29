@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Queue Display</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <script src="/src/js/jquery-3.6.0.min.js"></script>
+    <script>
+        if (typeof jQuery === 'undefined') {
+            console.error('Local jQuery not loaded, attempting CDN fallback');
+            document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js"><\/script>');
+        }
+    </script>
+    <link rel="stylesheet" href="/src/css/que.css">
+</head>
+<body onselectstart="return false">
+    <div class="main_bg"></div>
+    <div id="image-container"></div>
+
+    <div class="container" id="container_refresh">
+        <div class="content">
+            <div class="main-content" id="main-content">
+                <div class="banner"></div>
+                <div class="data">
+                    <div class="alek">
+                        <div class="CounterY">COUNTER</div>
+                        <div class="QueueX">NOW SERVING</div>
+                    </div>
+                    <div class="subdata">
+                        <div class="service-row">
+                            <div class="service-box">
+                                <div class="service-name servicenameb">DEPOSIT</div>
+                                <div class="ticket-counter">
+                                    <div class="counter" id="deposit-counter"></div>
+                                    <div class="last-called-ticket" id="deposit-ticket"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="service-row">
+                            <div class="service-box">
+                                <div class="service-name servicenameb">WITHDRAWAL</div>
+                                <div class="ticket-counter">
+                                    <div class="counter" id="withdrawal-counter"></div>
+                                    <div class="last-called-ticket" id="withdrawal-ticket"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="service-row">
+                            <div class="service-box">
+                                <div class="service-name servicenameb">OTHER TRANSACTION</div>
+                                <div class="ticket-counter">
+                                    <div class="counter" id="other-counter"></div>
+                                    <div class="last-called-ticket" id="other-ticket"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="video-block">
+                <div id="clock">
+                    <div id="date"></div>
+                    <div id="time"></div>
+                </div>
+                <div class="block2">
+                    <video id="videoPlayer" autoplay loop muted>
+                        <source id="videoSource" src="" type="video/mp4">
+                        Your browser does not support the video tag.
+                    </video>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="audio" preload="auto">
+        <source src="/src/audio/chime2.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="marquee_parent">
+        <div hidden class="reloadna"></div>
+        <div class="marquee">
+            <p class="runner" id="runner">Welcome to the Queue Display System</p>
+        </div>
+    </div>
+    <button id="play-audio" style="background-color: transparent; border: 0px;"></button>
+
+    <div class="popup1" id="popup-overlay" style="display: none;">
+        <div id="popup-box">
+            <div id="popup-content">
+                <div id="popup-ticket"></div>
+                <div id="popup-counter"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="divToPrint" style="display:none;"></div>
+
+    <script>
+        $(document).ready(function() {
+            console.log('jQuery loaded, version:', $.fn.jquery);
+
+            let lastProcessedTicketState = null;
+            let lastSpokenData = null;
+            let isProcessing = false;
+            let ticketQueue = [];
+
+            const videoPlayer = document.getElementById("videoPlayer");
+            const videoSource = document.getElementById("videoSource");
+
+            function updateQueueDisplay() {
+                $.get('/data-gatherer', function(data) {
+                    $('#deposit-counter, #deposit-ticket, #withdrawal-counter, #withdrawal-ticket, #other-counter, #other-ticket').text('');
+                    data.forEach(service => {
+                        if (!service || !service.service_name) return;
+                        const ticketDisplay = (service.service && service.ticket) ? `${service.service}${service.ticket}` : 'N/A';
+                        const serviceName = service.service_name.toUpperCase();
+                        if (serviceName === 'DEPOSIT') {
+                            $('#deposit-counter').text(service.counter || 'N/A');
+                            $('#deposit-ticket').text(ticketDisplay);
+                        } else if (serviceName === 'WITHDRAWAL') {
+                            $('#withdrawal-counter').text(service.counter || 'N/A');
+                            $('#withdrawal-ticket').text(ticketDisplay);
+                        } else if (serviceName === 'OTHER TRANSACTION') {
+                            $('#other-counter').text(service.counter || 'N/A');
+                            $('#other-ticket').text(ticketDisplay);
+                        }
+                    });
+                }).fail(() => {
+                    $('#deposit-counter, #deposit-ticket, #withdrawal-counter, #withdrawal-ticket, #other-counter, #other-ticket').text('');
+                });
+            }
+
+            function playAudio(url, volume) {
+                const sound = new Audio(url);
+                sound.volume = volume;
+                return sound.play().catch(() => {});
+            }
+
+            function storeAllAvailableVoices() {
+                const voices = speechSynthesis.getVoices();
+                const voiceData = voices.map((voice, index) => ({
+                    voiceName: voice.name,
+                    voiceURI: voice.voiceURI,
+                    lang: voice.lang,
+                    isDefault: voice.default,
+                    voiceIndex: index
+                }));
+                fetch('/store-voice-data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(voiceData)
+                }).catch(() => {});
+            }
+            if (speechSynthesis.onvoiceschanged !== undefined) {
+                speechSynthesis.onvoiceschanged = storeAllAvailableVoices;
+            }
+
+            function speakData(data) {
+                if (!data || !data.service || !data.ticket || !data.counter) {
+                    isProcessing = false;
+                    processNextTicket();
+                    return;
+                }
+
+                $("#popup-ticket").text(data.ticket);
+                $("#popup-counter").text("Counter " + data.counter);
+                $("#popup-overlay").fadeIn(500);
+
+                const voices = speechSynthesis.getVoices();
+                if (voices.length === 0) {
+                    setTimeout(() => {
+                        $("#popup-overlay").fadeOut(1000, () => {
+                            if (videoPlayer) videoPlayer.play();
+                            lastSpokenData = data;
+                            isProcessing = false;
+                            updateToCalledStatus(data.id);
+                            processNextTicket();
+                        });
+                    }, 1000);
+                    return;
+                }
+
+                const ticketSpoken = data.ticket.replace(/-/g, '').split('').join(' ');
+                const message = data.recall > 0 
+                    ? `Recalling, ${ticketSpoken}, Counter ${data.counter}`
+                    : `Now Serving, ${ticketSpoken}, Counter ${data.counter}`;
+
+                let speakCount = 0;
+                const maxSpeaks = 2;
+
+                const speakMessage = () => {
+                    const msg = new SpeechSynthesisUtterance(message);
+                    msg.voice = voices[2] || voices[0];
+                    msg.pitch = 1;
+                    msg.rate = 1.0;
+
+                    msg.onstart = () => {
+                        if (speakCount === 0) playAudio('/src/audio/chime2.mp3', 1);
+                    };
+
+                    msg.onend = () => {
+                        speakCount++;
+                        if (speakCount < maxSpeaks) {
+                            setTimeout(speakMessage, 500);
+                        } else {
+                            speechSynthesis.cancel();
+                            updateToCalledStatus(data.id);
+                            $("#popup-overlay").fadeOut(1000, () => {
+                                if (videoPlayer) videoPlayer.play();
+                                lastSpokenData = data;
+                                isProcessing = false;
+                                processNextTicket();
+                            });
+                        }
+                    };
+
+                    speechSynthesis.speak(msg);
+                };
+
+                speakMessage();
+            }
+
+            function updateToCalledStatus(ticketId) {
+                const maxRetries = 5;
+                let retryCount = 0;
+
+                function attempt() {
+                    $.get('/get-ticket-status', { id: ticketId }, function(res) {
+                        if (res.success && res.status === 'calling') {
+                            $.post('/set-called-status', { id: ticketId }, () => {})
+                                .fail(() => retryCount < maxRetries && setTimeout(attempt, 2000));
+                        } else if (retryCount < maxRetries) {
+                            retryCount++;
+                            setTimeout(attempt, 2000);
+                        }
+                    }).fail(() => retryCount < maxRetries && setTimeout(attempt, 2000));
+                }
+                attempt();
+            }
+
+            function processNextTicket() {
+                if (ticketQueue.length === 0 || isProcessing) return;
+                isProcessing = true;
+                const next = ticketQueue.shift();
+                if (videoPlayer) videoPlayer.pause();
+                speakData(next);
+            }
+
+            function updatePopupDisplay() {
+                $.get('/get-popup-tick', function(res) {
+                    if (res.shouldAnnounce && res.data && res.data.id) {
+                        const state = `${res.data.id}-${res.data.recall}-${res.data.recall_time || res.data.start_time || 'none'}`;
+                        if (state !== lastProcessedTicketState) {
+                            lastProcessedTicketState = state;
+                            ticketQueue.push(res.data);
+                            if (!isProcessing) processNextTicket();
+                        }
+                    } else if (!isProcessing && ticketQueue.length === 0) {
+                        $("#popup-overlay").fadeOut(100);
+                    }
+                }).fail(() => {
+                    if (!isProcessing && ticketQueue.length === 0) $("#popup-overlay").fadeOut(100);
+                });
+            }
+
+            function updateVideoSource(videoPath) {
+                if (!videoPlayer || !videoSource) return;
+
+                // If server returns no video, pause and hide
+                if (!videoPath) {
+                    console.warn('No video available. Pausing player.');
+                    videoPlayer.pause();
+                    videoSource.setAttribute('src', '');
+                    return;
+                }
+
+                const currentSrc = videoSource.getAttribute('src');
+                if (currentSrc !== videoPath) {
+                    console.log('Switching video to:', videoPath);
+                    videoPlayer.pause();
+                    videoPlayer.currentTime = 0;
+                    videoSource.setAttribute('src', videoPath);
+                    videoPlayer.load();
+                    videoPlayer.play().catch(err => {
+                        console.error('Video playback failed:', err);
+                        videoSource.setAttribute('src', '');
+                        videoPlayer.pause();
+                    });
+                } else if (videoPlayer.paused && !isProcessing) {
+                    videoPlayer.play().catch(() => {});
+                }
+            }
+
+            function pollVideoSource() {
+                $.get('/get-video', function(res) {
+                    if (res.success && res.videoPath) {
+                        updateVideoSource(res.videoPath);
+                    } else {
+                        updateVideoSource(null);
+                    }
+                }).fail(() => updateVideoSource(null));
+            }
+
+            function setupVideoSSE() {
+                const source = new EventSource('/events');
+                source.onmessage = function(e) {
+                    try {
+                        const data = JSON.parse(e.data);
+                        if (data.type === 'videoUpdate' && data.videoPath) {
+                            updateVideoSource(data.videoPath);
+                        }
+                    } catch (err) {
+                        console.error('SSE parse error:', err);
+                    }
+                };
+                source.onerror = function() {
+                    source.close();
+                    setTimeout(setupVideoSSE, 5000);
+                };
+            }
+
+            window.addEventListener('beforeunload', () => {
+                if (videoPlayer) {
+                    videoPlayer.pause();
+                    videoPlayer.currentTime = 0;
+                }
+            });
+
+            // === INITIALIZATION ===
+            playAudio('/src/audio/chime2.mp3', 1);
+            updateQueueDisplay();
+            updatePopupDisplay();
+            setInterval(updateQueueDisplay, 1000);
+            setInterval(updatePopupDisplay, 100);
+            setInterval(pollVideoSource, 15000);
+            setupVideoSSE();
+
+            $.get('/get-video', function(res) {
+                if (res.success && res.videoPath) {
+                    updateVideoSource(res.videoPath);
+                    videoPlayer.muted = false;
+                    videoPlayer.play().catch(() => updateVideoSource(null));
+                } else {
+                    updateVideoSource(null);
+                }
+            }).fail(() => updateVideoSource(null));
+
+            // === KEYBOARD TICKET GENERATION ===
+            let keyPressed = false;
+            const serviceInitials = ["R-DE", "R-W", "R-O", "P-DE", "P-W", "P-O"];
+            const serviceNames = ["DEPOSIT", "WITHDRAWAL", "OTHER TRANSACTION", "DEPOSIT", "WITHDRAWAL", "OTHER TRANSACTION"];
+
+            document.addEventListener("keydown", function(e) {
+                if (keyPressed || !/^[1-6]$/.test(e.key)) return;
+                keyPressed = true;
+                const idx = parseInt(e.key) - 1;
+                add_ticketni(serviceInitials[idx], serviceNames[idx]);
+            });
+
+            document.addEventListener("keyup", () => { keyPressed = false; });
+
+            function add_ticketni(initial, name) {
+                $.ajax({
+                    url: '/add-ticket',
+                    method: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ service: initial, service_name: name }),
+                    success: function(res) {
+                        if (!res.success) {
+                            $('#divToPrint').css('display', 'block').html(`<p style="color:red;">${res.error || 'Error'}</p>`);
+                            setTimeout(() => $('#divToPrint').hide(), 5000);
+                            return;
+                        }
+
+                        const now = new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' });
+                        const date = new Date(now).toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' });
+                        const time = new Date(now).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+                        const ticketNum = `${initial}${res.ticket}`;
+                        const note = 'BUKAS, PARA SA LAHAT.';
+
+                        $.get('/get-client', function(clientRes) {
+                            const clientName = clientRes.success ? clientRes.client_name : 'CARD BANK';
+                            const html = `
+                                <div style="font-family: Arial, sans-serif; font-size: 12px; text-align: center;">
+                                    <p><strong>${clientName}</strong></p>
+                                    <p>Ticket: ${ticketNum}</p>
+                                    <p>Service: ${name}</p>
+                                    <p>Date: ${date}</p>
+                                    <p>Time: ${time}</p>
+                                    <p>${note}</p>
+                                </div>`;
+                            $('#divToPrint').css('display', 'block').html(html);
+                            setTimeout(() => $('#divToPrint').hide(), 5000);
+
+                            $.post('/print-ticket', {
+                                ticket: ticketNum,
+                                count: '',
+                                note: note,
+                                service_name: name,
+                                dateni: date,
+                                timeni: time,
+                                client_name: clientName
+                            }).fail(() => {
+                                $('#divToPrint').html('<p style="color:red;">Print failed</p>').show();
+                                setTimeout(() => $('#divToPrint').hide(), 5000);
+                            });
+                        }).fail(() => {
+                            const clientName = 'CARD BANK';
+                            $('#divToPrint').css('display', 'block').html(`
+                                <div style="font-family: Arial, sans-serif; font-size: 12px; text-align: center;">
+                                    <p><strong>${clientName}</strong></p>
+                                    <p>Ticket: ${ticketNum}</p>
+                                    <p>Service: ${name}</p>
+                                    <p>Date: ${date}</p>
+                                    <p>Time: ${time}</p>
+                                    <p>${note}</p>
+                                </div>`);
+                            setTimeout(() => $('#divToPrint').hide(), 5000);
+                        });
+                    },
+                    error: () => {
+                        $('#divToPrint').css('display', 'block').html('<p style="color:red;">Server error</p>');
+                        setTimeout(() => $('#divToPrint').hide(), 5000);
+                    }
+                });
+            }
+
+            function updateClock() {
+                const now = new Date();
+                const dateStr = now.toLocaleDateString('en-US', {
+                    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila'
+                }).replace(',', '');
+                const timeStr = now.toLocaleTimeString('en-US', {
+                    hour: 'numeric', minute: 'numeric', hour12: true, timeZone: 'Asia/Manila'
+                });
+                $('#date').html(dateStr);
+                $('#time').html(timeStr);
+            }
+            setInterval(updateClock, 1000);
+            updateClock();
+        });
+    </script>
+    <script src="/src/js/footer.js"></script>
+</body>
+</html>

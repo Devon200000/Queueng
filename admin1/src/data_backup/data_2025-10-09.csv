@@ -1,0 +1,53 @@
+R-DE,1,finish,2025-10-09,17:11:32,1,,,2025-10-09,17:14:12,,2025-10-09,0,DEPOSIT,,0,0,0
+R-W,1,finish,2025-10-09,17:11:32,2,1,,2025-10-09,17:15:35,,2025-10-09,0,WITHDRAWAL,,0,0,0
+R-DE,1,voided,2025-10-09,17:11:32,1,,,2025-10-09,17:14:31,,Invalid date,0,DEPOSIT,,0,0,0
+R-W,1,voided,2025-10-09,17:11:32,,,,2025-10-09,17:11:32,,Invalid date,0,WITHDRAWAL,,0,0,0
+R-O,1,voided,2025-10-09,17:11:32,,,,2025-10-09,17:11:32,,Invalid date,0,OTHER TRANSACTION,,0,0,0
+R-W,2,voided,2025-10-09,17:11:33,,,,2025-10-09,17:11:33,,Invalid date,0,WITHDRAWAL,,0,0,0
+R-DE,2,voided,2025-10-09,17:11:33,1,,,2025-10-09,17:14:59,,2025-10-09,0,DEPOSIT,,0,0,0
+R-DE,3,voided,2025-10-09,17:11:33,2,1,,2025-10-09,17:15:12,,Invalid date,0,DEPOSIT,,0,0,0
+R-O,2,voided,2025-10-09,17:11:33,,,,2025-10-09,17:11:33,,Invalid date,0,OTHER TRANSACTION,,0,0,0
+R-W,3,voided,2025-10-09,17:11:33,,,,2025-10-09,17:11:33,,Invalid date,0,WITHDRAWAL,,0,0,0
+R-W,3,voided,2025-10-09,17:11:33,,,,2025-10-09,17:11:33,,Invalid date,0,WITHDRAWAL,,0,0,0
+R-O,3,voided,2025-10-09,17:11:33,,,,2025-10-09,17:11:33,,Invalid date,0,OTHER TRANSACTION,,0,0,0
+R-DE,4,finish,2025-10-09,17:11:34,1,,,2025-10-09,17:23:57,,2025-10-09,0,DEPOSIT,,0,0,0
+R-W,4,voided,2025-10-09,17:11:34,,,,2025-10-09,17:11:34,,Invalid date,0,WITHDRAWAL,,0,0,0
+P-DE,1,voided,2025-10-09,17:11:34,1,,,2025-10-09,17:24:28,,Invalid date,0,DEPOSIT,,0,0,0
+P-DE,2,voided,2025-10-09,17:11:34,,,,2025-10-09,17:11:34,,Invalid date,0,DEPOSIT,,0,0,0
+P-O,1,voided,2025-10-09,17:11:34,,,,2025-10-09,17:11:34,,Invalid date,0,OTHER TRANSACTION,,0,0,0
+P-DE,3,voided,2025-10-09,17:11:34,,,,2025-10-09,17:11:34,,Invalid date,0,DEPOSIT,,0,0,0
+P-W,1,voided,2025-10-09,17:11:35,,,,2025-10-09,17:11:35,,Invalid date,0,WITHDRAWAL,,0,0,0
+P-W,2,voided,2025-10-09,17:11:35,,,,2025-10-09,17:11:35,,Invalid date,0,WITHDRAWAL,,0,0,0
+P-O,2,voided,2025-10-09,17:11:35,,,,2025-10-09,17:11:35,,Invalid date,0,OTHER TRANSACTION,,0,0,0
+R-DE,5,voided,2025-10-09,17:11:35,1,,,2025-10-09,17:24:23,,Invalid date,0,DEPOSIT,,0,0,0
+R-DE,6,finish,2025-10-09,17:11:36,1,,,2025-10-09,17:24:28,,2025-10-09,0,DEPOSIT,,0,0,0
+R-O,4,voided,2025-10-09,17:11:36,,,,2025-10-09,17:11:36,,Invalid date,0,OTHER TRANSACTION,,0,0,0
+R-W,5,voided,2025-10-09,17:11:36,,,,2025-10-09,17:11:36,,Invalid date,0,WITHDRAWAL,,0,0,0
+R-DE,7,finish,2025-10-09,17:11:36,1,,,2025-10-09,17:25:13,,2025-10-09,0,DEPOSIT,,0,0,0
+R-DE,7,finish,2025-10-09,17:11:36,1,,,2025-10-09,17:25:19,,2025-10-09,0,DEPOSIT,,0,0,0
+P-O,3,voided,2025-10-09,17:11:36,,,,2025-10-09,17:11:36,,Invalid date,0,OTHER TRANSACTION,,0,0,0
+P-DE,4,voided,2025-10-09,17:11:36,,,,2025-10-09,17:11:36,,Invalid date,0,DEPOSIT,,0,0,0
+P-W,3,voided,2025-10-09,17:11:36,,,,2025-10-09,17:11:36,,Invalid date,0,WITHDRAWAL,,0,0,0
+P-DE,4,voided,2025-10-09,17:11:36,,,,2025-10-09,17:11:36,,Invalid date,0,DEPOSIT,,0,0,0
+P-DE,4,voided,2025-10-09,17:11:37,,,,2025-10-09,17:11:37,,Invalid date,0,DEPOSIT,,0,0,0
+R-O,5,voided,2025-10-09,17:11:37,,,,2025-10-09,17:11:37,,Invalid date,0,OTHER TRANSACTION,,0,0,0
+R-DE,8,finish,2025-10-09,17:11:37,1,,,2025-10-09,17:25:24,,2025-10-09,0,DEPOSIT,,0,0,0
+R-DE,8,voided,2025-10-09,17:11:37,,,,2025-10-09,17:11:37,,Invalid date,0,DEPOSIT,,0,0,0
+R-DE,9,voided,2025-10-09,17:11:37,,,,2025-10-09,17:11:37,,Invalid date,0,DEPOSIT,,0,0,0
+R-DE,9,voided,2025-10-09,17:11:37,,,,2025-10-09,17:11:37,,Invalid date,0,DEPOSIT,,0,0,0
+P-O,4,voided,2025-10-09,17:11:37,,,,2025-10-09,17:11:37,,Invalid date,0,OTHER TRANSACTION,,0,0,0
+R-DE,R-DE001,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:40,,Invalid date,0,,,0,0,0
+R-O,R-O001,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:40,,Invalid date,0,,,0,0,0
+R-O,R-O002,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:40,,Invalid date,0,,,0,0,0
+R-DE,R-DE002,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:40,,Invalid date,0,,,0,0,0
+R-DE,R-DE003,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:40,,Invalid date,0,,,0,0,0
+R-DE,R-DE003,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:40,,Invalid date,0,,,0,0,0
+R-O,R-O003,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:40,,Invalid date,0,,,0,0,0
+R-W,R-W001,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:40,,Invalid date,0,,,0,0,0
+R-DE,R-DE004,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:40,,Invalid date,0,,,0,0,0
+P-W,P-W001,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:41,,Invalid date,0,,,0,0,0
+P-O,P-O001,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:41,,Invalid date,0,,,0,0,0
+P-DE,P-DE001,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:41,,Invalid date,0,,,0,0,0
+P-O,P-O002,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:41,,Invalid date,0,,,0,0,0
+P-DE,P-DE002,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:41,,Invalid date,0,,,0,0,0
+P-O,P-O003,voided,2025-10-09,00:00:00,,,,Invalid date,17:23:41,,Invalid date,0,,,0,0,0

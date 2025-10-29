@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Forward Ticket</title>
+    <script src="/admin1/jquery-3.6.0.min.js"></script>
+    <script>
+        if (typeof jQuery == 'undefined') {
+            alert('jQuery failed to load. Please ensure jquery-3.6.0.min.js is in the admin1 directory and the server is running.');
+            window.close();
+        }
+    </script>
+</head>
+<body>
+    <div class="header1">
+        <label class="hlabel">Forward <span id="ticket-info" style="color:red;"></span></label>    
+        <div class="header">
+            <div class="checka">
+                <div class="samp">Service:</div>
+                <div class="samp0">Send To:</div>
+            </div>
+            <div class="mader">
+                <input class="forward_input1" id="service_dropdown" readonly>
+                <input hidden class="forward_input1" id="service_dropdown2" readonly>
+                <select class="forward_input" id="dropdownbtn">
+                    <option value="">Select Counter</option>
+                </select>
+            </div>
+        </div>
+        <div class="messagecont">
+            <div id="send-as-prio" style="display: none;">
+                <button type="button" class="serndasprio" onclick="sendPrio()">Send as Priority</button>
+            </div>
+            <label class="mess">Message to counter</label>
+            <textarea class="textr" id="textr" maxlength="100" placeholder="Your message here"></textarea>
+        </div>
+        <div class="fourthgrp">
+            <button type="submit" id="add-user-button" class="send-button btn_hover" onclick="change4()">Send</button>
+            <button type="button" id="close-button" class="cancel-button btn_hover" onclick="window.close()">Cancel</button>
+        </div>
+    </div>
+<script>
+    function removePlaceholder(textarea) {
+        textarea.placeholder = '';
+    }
+
+    $(document).ready(function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const counterId = urlParams.get('id');
+        const ticketSend = urlParams.get('ticket_send');
+        const ticketId = urlParams.get('tickid');
+        let grpCntr = urlParams.get('grp_cntr');
+
+        // Debug missing parameters
+        if (!counterId || !ticketId || !ticketSend || !grpCntr) {
+            const missing = [];
+            if (!counterId) missing.push('id');
+            if (!ticketSend) missing.push('ticket_send');
+            if (!ticketId) missing.push('tickid');
+            if (!grpCntr) missing.push('grp_cntr');
+            alert(`Missing required parameters: ${missing.join(', ')}.`);
+            console.error('Missing parameters:', missing);
+            $('#add-user-button').prop('disabled', true); // Disable send button
+            return;
+        }
+
+        // Validate and sanitize grp_cntr
+        const validSubNotes = ['DEPOSIT', 'WITHDRAWAL', 'OTHER TRANSACTION'];
+        if (!validSubNotes.includes(grpCntr)) {
+            const possibleSubNotes = grpCntr.split(':')[0];
+            if (validSubNotes.includes(possibleSubNotes)) {
+                grpCntr = possibleSubNotes;
+            } else {
+                alert(`Invalid group counter value: ${grpCntr}. Please contact support.`);
+                console.error(`Invalid grp_cntr: ${grpCntr}`);
+                window.close();
+                return;
+            }
+        }
+
+        // Fetch ticket details
+        $.ajax({
+            url: `http://localhost:5000/caller/ticket-details/${ticketId}`,
+            method: 'GET',
+            success: function(data) {
+                if (data.success) {
+                    const ticket = data.ticket;
+                    if (ticket.sub_notes !== grpCntr) {
+                        console.warn(`Mismatched sub_notes: URL=${grpCntr}, DB=${ticket.sub_notes}`);
+                        grpCntr = ticket.sub_notes;
+                    }
+                    $('#ticket-info').text(`${ticketSend} - ${ticket.service_name}`);
+                    $('#service_dropdown').val(ticket.service_name);
+                    $('#service_dropdown2').val(`${ticket.service_name},${ticket.service_initial},${ticket.cntr_grp}`);
+                    $('.samp').text(ticket.service_name.replace(/\s+/g, '-'));
+
+                    // Fetch counter options
+                    $.ajax({
+                        url: `http://localhost:5000/caller/counter-options/${counterId}`,
+                        method: 'GET',
+                        success: function(data) {
+                            if (data.success) {
+                                const dropdown = $('#dropdownbtn');
+                                dropdown.empty().append('<option value="">Select Counter</option>');
+                                data.options.forEach(option => {
+                                    dropdown.append(`<option value="${option.counter_num}">${option.counter_num} (${option.cntr_grp})</option>`);
+                                });
+                            } else {
+                                alert(`Failed to fetch counter options: ${data.message || 'Unknown error'}`);
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            console.error('Error fetching counter options:', { status, error, xhr });
+                            alert(`Error fetching counter options: ${xhr.status} ${xhr.statusText}`);
+                        }
+                    });
+                } else {
+                    alert(`Failed to fetch ticket details: ${data.message || 'Unknown error'}`);
+                    window.close();
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('Error fetching ticket details:', { status, error, xhr });
+                alert(`Error fetching ticket details: ${xhr.status} ${xhr.statusText}`);
+                window.close();
+            }
+        });
+
+        // Check counter status for priority button
+        $.ajax({
+            url: `http://localhost:5000/caller/counter-status/${counterId}`,
+            method: 'GET',
+            success: function(data) {
+                if (data.success && data.status === 1) {
+                    $('#send-as-prio').show();
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('Error fetching counter status:', { status, error, xhr });
+            }
+        });
+
+        // Attach placeholder removal on focus
+        $('#textr').on('focus', function() {
+            removePlaceholder(this);
+        });
+    });
+
+    function change4() {
+        const selectedCounter = $('#dropdownbtn').val();
+        const mainItem = $('#service_dropdown2').val();
+        const parts = mainItem.split(",");
+        const forInitial = parts[1];
+        const counterId = new URLSearchParams(window.location.search).get('id');
+        const ticketId = new URLSearchParams(window.location.search).get('tickid');
+        const message = $('<div>').text($('#textr').val().trim()).html(); // Sanitize input
+
+        if (!selectedCounter) {
+            alert('Please select a counter.');
+            return;
+        }
+
+        $.ajax({
+            url: 'http://localhost:5000/caller/forward-ticket',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                ticket_id: ticketId,
+                from_counter: counterId,
+                to_counter: selectedCounter,
+                message: message,
+                for_service: forInitial
+            }),
+            success: function(response) {
+                if (response.success) {
+                    if (window.opener && !window.opener.closed) {
+                        window.opener.postMessage({
+                            type: 'ticketForwarded',
+                            ticketId: ticketId
+                        }, '*');
+                    }
+                    window.close();
+                } else {
+                    alert(`Failed to forward ticket: ${response.message || 'Unknown error'}`);
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('Error forwarding ticket:', { status, error, xhr });
+                alert(`Error forwarding ticket: ${xhr.status} ${xhr.statusText}`);
+            }
+        });
+    }
+
+    function sendPrio() {
+        const selectedCounter = $('#dropdownbtn').val();
+        const mainItem = $('#service_dropdown2').val();
+        const parts = mainItem.split(",");
+        const forInitial = parts[1];
+        const counterId = new URLSearchParams(window.location.search).get('id');
+        const ticketId = new URLSearchParams(window.location.search).get('tickid');
+        const message = $('<div>').text($('#textr').val().trim()).html(); // Sanitize input
+
+        if (!selectedCounter) {
+            alert('Please select a counter.');
+            return;
+        }
+
+        $.ajax({
+            url: 'http://localhost:5000/caller/forward-ticket-priority',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                ticket_id: ticketId,
+                from_counter: counterId,
+                to_counter: selectedCounter,
+                message: message,
+                for_service: forInitial
+            }),
+            success: function(response) {
+                if (response.success) {
+                    if (window.opener && !window.opener.closed) {
+                        window.opener.postMessage({
+                            type: 'ticketForwarded',
+                            ticketId: ticketId
+                        }, '*');
+                    }
+                    alert('Priority ticket forwarded successfully.');
+                    window.close();
+                } else {
+                    alert(`Failed to forward priority ticket: ${response.message || 'Unknown error'}`);
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('Error forwarding priority ticket:', { status, error, xhr });
+                alert(`Error forwarding priority ticket: ${xhr.status} ${xhr.statusText}`);
+            }
+        });
+    }
+</script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+        .header1 {
+            display: flex;
+            flex-direction: column;
+            background-color: lightgray;
+            border-radius: 10px;
+            height: 100vh;
+            width: 100vw;
+            text-align: center;
+            box-sizing: border-box;
+            padding: 10px;
+        }
+        .hlabel {
+            height: 9%;
+            width: 100%;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .header {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            height: 25%;
+            width: 100%;
+        }
+        .serndasprio {
+            margin-top: 5px;
+            height: 50%;
+            width: 60%;
+            box-shadow: 2px 2px 2px black;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .serndasprio:active {
+            box-shadow: 2px 2px 2px inset black;
+        }
+        .checka {
+            height: 100%;
+            width: 35%;
+            font-weight: 700;
+            font-size: 12px;
+        }
+        .samp, .samp0 {
+            height: 50%;
+            width: 95%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: groove black 3px;
+        }
+        .samp0 {
+            border-top: none;
+        }
+        .mader {
+            height: 100%;
+            width: 60%;
+            font-size: 12px;
+        }
+        .forward_input1 {
+            height: 50%;
+            width: 95%;
+            text-align: center;
+            font-weight: 700;
+            background-color: white;
+            border: groove black 3px;
+            font-size: 12px;
+        }
+        .forward_input {
+            height: 50%;
+            width: 97.8%;
+            text-align: center;
+            font-weight: 700;
+            background-color: white;
+            border: groove black 3px;
+            font-size: 12px;
+        }
+        .messagecont {
+            height: 40%;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 5%;
+        }
+        .mess {
+            width: 100%;
+            height: 15%;
+            text-align: center;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        .textr {
+            width: 90%;
+            height: 70%;
+            resize: none;
+            font-size: 12px;
+            font-weight: 700;
+            border: 2px solid black;
+            border-radius: 5px;
+            padding: 5px;
+        }
+        .fourthgrp {
+            display: flex;
+            flex-direction: row;
+            width: 100%;
+            height: 20%;
+            justify-content: space-evenly;
+            align-items: center;
+        }
+        .btn_hover {
+            width: 40%;
+            height: 60%;
+            border: none;
+            border-radius: 5px;
+            color: black;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn_hover:hover {
+            transform: scale(0.95);
+            box-shadow: 2px 2px 2px inset black;
+        }
+        .send-button {
+            background-color: #4CAF50;
+        }
+        .cancel-button {
+            background-color: orangered;
+        }
+    </style>
+</body>
+</html>

@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Overall Summary Report</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+    <iframe id="hiddenFrame1" hidden name="hiddenFrame1" class="hideme"></iframe>
+
+    <div class="headera">
+        <div class="column1">
+            <label for="date_from">Date From:</label>
+            <input style="font-weight: 700;" type="date" id="date_from" name="date_from">
+        </div>
+        <div class="column2">
+            <label for="date_to">Date To:</label>
+            <input style="font-weight: 700;" type="date" id="date_to" name="date_to">
+        </div>
+        <div class="esp_col">
+            <div class="esp_data">Export Data</div>
+            <br>
+            <div class="esp_input_cage" id="add_rep_export">
+                <select class="esp_input" id="select_form">
+                    <option value="excel" style="font-weight: 700;">EXCEL File</option>
+                    <option value="pdf" style="font-weight: 700;">PDF file</option>
+                </select>
+            </div>
+        </div>
+        <div class="esp_col">
+            <div class="esp_col_cage" onclick="generate_data()">Generate <br>Data File</div>
+        </div>
+        <p><a hidden id="csv_export" href="/src/reports/backup/backup.csv">Download CSV</a></p>
+        <p><a id="pdf_export" href="/src/reports/Overall/pdf/Card Bank Danao City_2023-09-16_report.pdf" hidden>Download PDF</a></p>
+    </div>
+
+    <div class="esp_row_02" id="add_report_data"></div>
+
+    <div class="oluhan_cntr">TICKET SUMMARY</div>
+    <table id="ticket-table">   
+        <thead>
+            <tr>
+                <th class="c1" rowspan="3">Status</th>
+                <th class="t1" rowspan="3">TOTAL TICKETS</th>
+                <th class="b1" colspan="7">BREAKDOWN</th>
+            </tr>
+            <tr>
+                <th rowspan="2">Finish</th>
+                <th rowspan="2">Held</th>
+                <th rowspan="2">Forwarded</th>
+                <th colspan="4">Voided</th>
+            </tr>
+            <tr>
+                <th class="void_sub">Cancelled</th>
+                <th class="void_sub">No-show</th>
+                <th class="void_sub">Incomplete</th>
+                <th class="void_sub">Others</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <br>
+
+    <div class="time_cntr">TIME SUMMARY</div>
+    <table id="time-table">
+        <thead>
+            <tr>
+                <th class="c1" rowspan="3">Status</th>
+                <th class="t1" colspan="3">AVERAGE TIME</th>
+                <th class="b1" colspan="4">RATE</th>
+            </tr>
+            <tr>
+                <th rowspan="2">Waiting Time</th>
+                <th rowspan="2">Serving Time</th>
+                <th rowspan="2">Turn-around Time</th>
+            </tr>
+            <tr>
+                <th>Shortest Serving Time</th>
+                <th>Longest Serving Time</th>
+                <th>Shortest Waiting Time</th>
+                <th>Longest Waiting Time</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <script>
+        $(document).ready(function() {
+            const dateFrom = $('#date_from');
+            const dateTo = $('#date_to');
+            const ticketTable = $('#ticket-table tbody');
+            const timeTable = $('#time-table tbody');
+
+            if (dateFrom.length && dateTo.length && ticketTable.length && timeTable.length) {
+                dateFrom.on('change', update_esp_report);
+                dateTo.on('change', update_esp_report);
+                // Initial data load is handled by server-side rendering
+            } else {
+                console.error('Required DOM elements not found');
+            }
+
+            window.generate_data = function() {
+                const format = $('#select_form').val();
+                const fromDate = dateFrom.val() || new Date().toISOString().split('T')[0];
+                const toDate = dateTo.val() || new Date().toISOString().split('T')[0];
+
+                if (!fromDate || !toDate) {
+                    alert('Please select both start and end dates.');
+                    return;
+                }
+
+                $.ajax({
+                    url: '/rep_over_reports',
+                    method: 'GET',
+                    data: { date: `${fromDate},${toDate}` },
+                    success: function(data) {
+                        console.log('Received data:', data);
+                        const { summary, timeRows } = data;
+
+                        // Update Ticket Summary Table
+                        const unservedTickets = summary?.unserved_tickets ?? 0;
+                        const servedTickets = summary?.served_tickets ?? 0;
+                        const totalSum = summary?.total_sum ?? 0;
+                        const finish = summary?.finish ?? 0;
+                        const held = summary?.held ?? 0;
+                        const forwarded = summary?.forwarded ?? 0;
+                        const cancelledSum = summary?.cancelled_sum ?? 0;
+                        const noShowSum = summary?.no_show_sum ?? 0;
+                        const incompleteSum = summary?.incomplete_sum ?? 0;
+                        const othersSum = summary?.others_sum ?? 0;
+
+                        ticketTable.html(`
+                            <tr>
+                                <td>Unserved Tickets</td>
+                                <td>${unservedTickets}</td>
+                                <td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td>
+                            </tr>
+                            <tr>
+                                <td>Served Tickets</td>
+                                <td>${servedTickets}</td>
+                                <td>${finish}</td>
+                                <td>${held}</td>
+                                <td>${forwarded}</td>
+                                <td>${cancelledSum}</td>
+                                <td>${noShowSum}</td>
+                                <td>${incompleteSum}</td>
+                                <td>${othersSum}</td>
+                            </tr>
+                            <tr class="total">
+                                <td>Total</td>
+                                <td><span>${totalSum}</span></td>
+                                <td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td>
+                            </tr>
+                        `);
+
+                        // Update Time Summary Table
+                        const timeData = timeRows?.[0] ?? {};
+                        const totalAvgWaiting = timeData.total_avg_waiting !== '00:00:00' ? timeData.total_avg_waiting : '--';
+                        const totalAvgDuration = timeData.total_avg_duration !== '00:00:00' ? timeData.total_avg_duration : '--';
+                        const totalAvgLeadTime = timeData.total_avg_lead_time !== '00:00:00' ? timeData.total_avg_lead_time : '--';
+                        const totalShortestDuration = timeData.total_shortest_duration !== '00:00:00' ? timeData.total_shortest_duration : '--';
+                        const totalLongestDuration = timeData.total_longest_duration !== '00:00:00' ? timeData.total_longest_duration : '--';
+                        const totalShortestWaiting = timeData.total_shortest_waiting !== '00:00:00' ? timeData.total_shortest_waiting : '--';
+                        const totalLongestWaiting = timeData.total_longest_waiting !== '00:00:00' ? timeData.total_longest_waiting : '--';
+
+                        timeTable.html(`
+                            <tr>
+                                <td>Total</td>
+                                <td>${totalAvgWaiting}</td>
+                                <td>${totalAvgDuration}</td>
+                                <td>${totalAvgLeadTime}</td>
+                                <td>${totalShortestDuration}</td>
+                                <td>${totalLongestDuration}</td>
+                                <td>${totalShortestWaiting}</td>
+                                <td>${totalLongestWaiting}</td>
+                            </tr>
+                        `);
+
+                        // Export logic
+                        if (format === 'excel') {
+                            exportToExcel(fromDate, toDate);
+                        } else if (format === 'pdf') {
+                            exportToPDF(fromDate, toDate);
+                        }
+                    },
+                    error: function(jqXHR, textStatus, errorThrown) {
+                        console.error('Error fetching report data:', textStatus, errorThrown);
+                        ticketTable.html('<tr><td colspan="9">Error loading data</td></tr>');
+                        timeTable.html('<tr><td colspan="8">Error loading data</td></tr>');
+                    }
+                });
+            };
+
+            function update_esp_report() {
+                const fromDate = dateFrom.val();
+                const toDate = dateTo.val();
+
+                if (!fromDate || !toDate) {
+                    return;
+                }
+
+                $.ajax({
+                    url: '/rep_over_reports',
+                    method: 'GET',
+                    data: { date: `${fromDate},${toDate}` },
+                    success: function(data) {
+                        console.log('Updating report with data:', data);
+                        const { summary, timeRows } = data;
+
+                        // Update Ticket Summary
+                        const unservedTickets = summary?.unserved_tickets ?? 0;
+                        const servedTickets = summary?.served_tickets ?? 0;
+                        const totalSum = summary?.total_sum ?? 0;
+                        const finish = summary?.finish ?? 0;
+                        const held = summary?.held ?? 0;
+                        const forwarded = summary?.forwarded ?? 0;
+                        const cancelledSum = summary?.cancelled_sum ?? 0;
+                        const noShowSum = summary?.no_show_sum ?? 0;
+                        const incompleteSum = summary?.incomplete_sum ?? 0;
+                        const othersSum = summary?.others_sum ?? 0;
+
+                        ticketTable.html(`
+                            <tr>
+                                <td>Unserved Tickets</td>
+                                <td>${unservedTickets}</td>
+                                <td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td>
+                            </tr>
+                            <tr>
+                                <td>Served Tickets</td>
+                                <td>${servedTickets}</td>
+                                <td>${finish}</td>
+                                <td>${held}</td>
+                                <td>${forwarded}</td>
+                                <td>${cancelledSum}</td>
+                                <td>${noShowSum}</td>
+                                <td>${incompleteSum}</td>
+                                <td>${othersSum}</td>
+                            </tr>
+                            <tr class="total">
+                                <td>Total</td>
+                                <td><span>${totalSum}</span></td>
+                                <td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td>
+                            </tr>
+                        `);
+
+                        // Update Time Summary
+                        const timeData = timeRows?.[0] ?? {};
+                        const totalAvgWaiting = timeData.total_avg_waiting !== '00:00:00' ? timeData.total_avg_waiting : '--';
+                        const totalAvgDuration = timeData.total_avg_duration !== '00:00:00' ? timeData.total_avg_duration : '--';
+                        const totalAvgLeadTime = timeData.total_avg_lead_time !== '00:00:00' ? timeData.total_avg_lead_time : '--';
+                        const totalShortestDuration = timeData.total_shortest_duration !== '00:00:00' ? timeData.total_shortest_duration : '--';
+                        const totalLongestDuration = timeData.total_longest_duration !== '00:00:00' ? timeData.total_longest_duration : '--';
+                        const totalShortestWaiting = timeData.total_shortest_waiting !== '00:00:00' ? timeData.total_shortest_waiting : '--';
+                        const totalLongestWaiting = timeData.total_longest_waiting !== '00:00:00' ? timeData.total_longest_waiting : '--';
+
+                        timeTable.html(`
+                            <tr>
+                                <td>Total</td>
+                                <td>${totalAvgWaiting}</td>
+                                <td>${totalAvgDuration}</td>
+                                <td>${totalAvgLeadTime}</td>
+                                <td>${totalShortestDuration}</td>
+                                <td>${totalLongestDuration}</td>
+                                <td>${totalShortestWaiting}</td>
+                                <td>${totalLongestWaiting}</td>
+                            </tr>
+                        `);
+                    },
+                    error: function(jqXHR, textStatus, errorThrown) {
+                        console.error('Error fetching report data:', textStatus, errorThrown);
+                        ticketTable.html('<tr><td colspan="9">Error loading data</td></tr>');
+                        timeTable.html('<tr><td colspan="8">Error loading data</td></tr>');
+                    }
+                });
+            }
+
+            function exportToExcel(fromDate, toDate) {
+                const wb = XLSX.utils.book_new();
+                wb.Props = {
+                    Title: `Overall Summary Report ${fromDate} to ${toDate}`,
+                    Author: "Card Bank Danao City",
+                    CreatedDate: new Date()
+                };
+
+                // Ticket Summary Sheet
+                const ticketData = [];
+                const ticketHeaders = ['Status', 'Total Tickets', 'Finish', 'Held', 'Forwarded', 'Voided: Cancelled', 'Voided: No-show', 'Voided: Incomplete', 'Voided: Others'];
+                ticketData.push(ticketHeaders);
+                
+                $('#ticket-table tbody tr').each(function() {
+                    const row = [];
+                    $(this).find('td').each(function() {
+                        row.push($(this).text());
+                    });
+                    ticketData.push(row);
+                });
+
+                const ticketWs = XLSX.utils.aoa_to_sheet(ticketData);
+                XLSX.utils.book_append_sheet(wb, ticketWs, 'Ticket Summary');
+
+                // Time Summary Sheet
+                const timeData = [];
+                const timeHeaders = ['Status', 'Average Waiting Time', 'Average Serving Time', 'Average Turn-around Time', 'Shortest Serving Time', 'Longest Serving Time', 'Shortest Waiting Time', 'Longest Waiting Time'];
+                timeData.push(timeHeaders);
+
+                $('#time-table tbody tr').each(function() {
+                    const row = [];
+                    $(this).find('td').each(function() {
+                        row.push($(this).text());
+                    });
+                    timeData.push(row);
+                });
+
+                const timeWs = XLSX.utils.aoa_to_sheet(timeData);
+                XLSX.utils.book_append_sheet(wb, timeWs, 'Time Summary');
+
+                // Write file
+                XLSX.writeFile(wb, `Overall_Summary_${fromDate}_to_${toDate}.xlsx`);
+            }
+
+            function exportToPDF(fromDate, toDate) {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('p', 'mm', 'a4');
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+                const margin = 10;
+                let yOffset = 10;
+
+                // Header
+                doc.setFillColor(255, 165, 0); // Orange color
+                doc.rect(margin, yOffset, pageWidth - 2 * margin, 10, 'F');
+                doc.setTextColor(0, 0, 0);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(16);
+                doc.text('CARDBANK ISLAMIC', pageWidth / 2, yOffset + 7, { align: 'center' });
+                yOffset += 12;
+
+                doc.setFillColor(255, 165, 0); // Orange color
+                doc.rect(margin, yOffset, pageWidth - 2 * margin, 10, 'F');
+                doc.text('Queue System Report', pageWidth / 2, yOffset + 7, { align: 'center' });
+                yOffset += 15;
+
+                // Date Range
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(12);
+                doc.text(`Start: ${fromDate}    End: ${toDate}`, pageWidth / 2, yOffset, { align: 'center' });
+                yOffset += 10;
+
+                // Ticket Summary
+                doc.setFillColor(135, 206, 235); // skyblue color
+                doc.rect(margin, yOffset, pageWidth - 2 * margin, 10, 'F');
+                doc.setTextColor(255, 255, 255);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(16);
+                doc.text('TICKET SUMMARY', pageWidth / 2, yOffset + 7, { align: 'center' });
+                yOffset += 12;
+
+                const ticketTable = document.getElementById('ticket-table');
+                html2canvas(ticketTable, { scale: 2, backgroundColor: '#ffffff' }).then(canvas => {
+                    const imgData = canvas.toDataURL('image/png');
+                    const imgWidth = pageWidth - 2 * margin;
+                    const imgHeight = canvas.height * imgWidth / canvas.width;
+                    const tableBorderWidth = 0;
+
+                    if (yOffset + imgHeight > pageHeight - margin) {
+                        doc.addPage();
+                        yOffset = margin;
+                    }
+
+                    doc.setDrawColor(0, 0, 0);
+                    doc.setLineWidth(tableBorderWidth);
+                    doc.rect(margin, yOffset, imgWidth, imgHeight);
+                    doc.addImage(imgData, 'PNG', margin, yOffset, imgWidth, imgHeight);
+                    yOffset += imgHeight + 10;
+
+                    // Time Summary
+                    doc.setFillColor(135, 206, 235); // skyblue color
+                    doc.rect(margin, yOffset, pageWidth - 2 * margin, 10, 'F');
+                    doc.text('TIME SUMMARY', pageWidth / 2, yOffset + 7, { align: 'center' });
+                    yOffset += 15;
+
+                    const timeTable = document.getElementById('time-table');
+                    html2canvas(timeTable, { scale: 2, backgroundColor: '#ffffff' }).then(canvas => {
+                        const imgData = canvas.toDataURL('image/png');
+                        const imgWidth = pageWidth - 2 * margin;
+                        const imgHeight = canvas.height * imgWidth / canvas.width;
+
+                        if (yOffset + imgHeight > pageHeight - margin) {
+                            doc.addPage();
+                            yOffset = margin;
+                        }
+
+                        doc.setDrawColor(0, 0, 0);
+                        doc.setLineWidth(tableBorderWidth);
+                        doc.rect(margin, yOffset, imgWidth, imgHeight);
+                        doc.addImage(imgData, 'PNG', margin, yOffset, imgWidth, imgHeight);
+                        doc.save(`Queue_System_Report_${fromDate}_to_${toDate}.pdf`);
+                    });
+                });
+            }
+        });
+    </script>
+    <style>
+        .esp_row_02 {
+            position: absolute;
+            top: 75px;
+            left: 0px;
+            bottom: 0px;
+            right: 0px;
+            overflow: auto;
+        }
+
+        .forma {
+            display: flex;
+            flex-direction: row;
+        }
+
+        * {
+            text-align: center;
+        }
+
+        input[type="date"] {
+            padding: 10px;
+            font-size: 16px;
+            border: 2px solid gray;
+            border-radius: 4px;
+            box-sizing: border-box;
+            margin-top: 10px;
+        }
+
+        label {
+            display: block;
+            margin-top: 4%;
+            margin-right: 5px;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .headera {
+            background-color: #f2f2f2;
+            padding: 10px;
+            display: flex;
+            flex-direction: row;
+            justify-content: space-between;
+            height: 70px;
+        }
+
+        .column0 {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            width: 25%;
+        }
+
+        .column1 {
+            display: flex;
+            justify-content: center;
+            width: 35%;
+        }
+
+        .column2 {
+            display: flex;
+            justify-content: left;
+            width: 35%;
+        }
+
+        #refreshlang {
+            margin-top: 10px;
+            height: 30px;
+            width: 80px;
+            background-color: skyblue;
+            justify-content: right;
+        }
+
+        #refreshlang:hover {
+            background-color: lime;
+        }
+
+        table {
+            width: 100%;
+            border: 1px solid;
+            border-collapse: collapse;
+            margin: 0;
+            padding: 0;
+            
+        }
+
+        #tr {
+            height: 100%;
+        }
+
+        thead th {
+            background-color: green;
+            justify-content: center;
+            text-align: center;
+            align-items: center;
+            font-size: 18px;
+            width: 5%;
+            padding: 3px;
+            font-weight: bolder;
+            border: 1px solid black;
+            height: 2vw;
+        }
+
+        tbody td {
+            border: 1px solid black;
+            padding: 8px;
+        }
+
+        tbody tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        tbody tr:nth-child(odd) {
+            background-color: lightgrey;
+        }
+
+        .c1, .t1, .b1 {
+            font-size: 20px;
+            background-color: skyblue;
+        }
+
+        .void_sub {
+            font-size: 15px;
+            background-color: darkgrey;
+        }
+
+        .esp_col_cage {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            margin-top: 2%;
+            display: flex;
+            text-align: center;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            font-weight: 700;
+            background-color: skyblue;
+            color: black;
+            letter-spacing: 2px;
+            border: 1px solid black;
+            border-radius: 8px;
+            box-shadow: 2px 2px 2px black;
+            cursor: pointer;
+            transition: 0.1s all;
+        }
+
+        .esp_col_cage:active {
+            transform: scale(0.9);
+            box-shadow: 2px 2px 2px black;
+        }
+
+        .esp_col {
+            position: relative;
+            width: 200px;
+            height: 100%;
+            text-align: center;
+        }
+
+        .esp_col_2 {
+            position: relative;
+            width: 300px;
+            height: 100%;
+            text-align: center;
+        }
+
+        .esp_input_cage {
+            position: relative;
+            width: 100%;
+            height: 70%;
+        }
+
+        .esp_data {
+            font-weight: 900;
+            margin-bottom: -10px;
+            font-size: 15px;
+        }
+
+        .esp_input {
+            position: relative;
+            font-weight: 800;
+            width: 80%;
+            height: 70%;
+        }
+
+        .counter_input {
+            position: relative;
+            font-weight: 700;
+            width: 60%;
+            height: 50%;
+        }
+
+        .counter_label {
+            font-weight: 700;
+            margin-right: 50%;
+        }
+
+        .ctrlist {
+            font-weight: 700;
+        }
+
+        .oluhan_cntr, .time_cntr {
+            position: sticky;
+            border: solid black 1px;
+            top: 0px;
+            font-size: 25px;
+            background-color: gray;
+            color: white;
+            padding: 5px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        table, th, td {
+            border: 1px solid black;
+            padding: 5px;
+            height: 5vw;
+        }
+
+        th {
+            background-color: #ccc;
+        }
+
+        .total td span {
+            font-size: 20px;
+            color: red;
+            font-weight: 900;
+        }
+    </style>
+</body>
+</html>

@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Announcements</title>
+    <style>
+        .first-column {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        .second-column {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            margin-right: 20px;
+            margin-left: -10px;
+        }
+
+        .third-column {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        .label-txt {
+            margin: 3.50px;
+            font-size: 20px;
+            font-weight: 900;
+        }
+
+        .colons {
+            display: flex;
+            flex-direction: column;
+            font-size: 20px;
+            font-weight: 900;
+            margin: 3.5px;
+        }
+
+        .modifier-groupa {
+            font-weight: 900;
+            margin: 5px;
+        }
+
+        .inputa {
+            justify-content: center;
+            text-align: center;
+            font-weight: 900;
+            width: 100%;
+        }
+
+        .selecta {
+            margin-left: 1px;
+            width: 100%;
+            background-color: white;
+            border: solid 1px gray;
+        }
+
+        .referenceYarne {
+            height: 35px;
+            width: 35px;
+            margin-left: 10px;
+            border: solid 1px black;
+            border-radius: 50px;
+        }
+
+        .new {
+            display: flex;
+            flex-direction: row;
+        }
+
+        #updateyarnse {
+            margin: 5px;
+            margin-left: -20px;
+            padding: 6px 12px;
+            font-weight: 700;
+            border-radius: 4px;
+            width: 190px;
+            cursor: pointer;
+            background-color: skyblue;
+            border-color: lightgray;
+            box-shadow: 4px 4px 4px black;
+            color: black;
+        }
+
+        #updateyarnse:hover {
+            background-color: limegreen;
+        }
+
+        #updateyarnse:active {
+            transition: 20s;
+            box-shadow: 2px 2px 2px inset black;
+        }
+
+        .tableanni {
+            margin-top: 0.2%;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #mod_main {
+            position: relative;
+            display: flex;
+            height: auto;
+            width: 100%;
+        }
+
+        #mod1 {
+            position: relative;
+            display: flex;
+            flex: 1;
+            height: auto;
+            border: solid 5px;
+            border-color: gray;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            background-color: lightblue;
+        }
+
+        #mod2 {
+            position: relative;
+            height: auto;
+            flex: 1;
+            background-color: lightsteelblue;
+            border-style: ridge;
+            border-color: darkgray gray black darkgray;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #007bff;
+            color: #fff;
+            padding: 10px;
+            height: 10%;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        table {
+            position: relative;
+            width: 100%;
+            border-collapse: collapse;
+            padding-right: 10px;
+            height: auto;
+            overflow-y: auto;
+        }
+
+        th,
+        td {
+            padding: 8px;
+            border: 1px solid #ccc;
+            text-align: center;
+        }
+
+        th {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        #mainbtn {
+            background-color: green;
+            color: white;
+            font-weight: 700;
+            padding: 5px 0;
+            width: 60%;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        #mainbtn:hover {
+            background-color: red;
+            color: black;
+        }
+
+        #action {
+            margin-top: 7px;
+            width: 30%;
+            padding-left: 0;
+            margin-right: 10px;
+            height: 20px;
+        }
+
+        .marquee_parent {
+            position: fixed;
+            display: flex;
+            width: 40%;
+            height: 10%;
+            justify-content: center;
+            align-content: center;
+            align-items: center;
+            font-weight: 700;
+            background-color: rgba(0, 0, 255, 0.5);
+            overflow: hidden;
+            font-family: Gotham;
+        }
+
+        .marquee {
+            position: absolute;
+            width: 100%;
+            line-height: 100px;
+            white-space: nowrap;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        .runner {
+            display: inline-block;
+            padding-left: 100%;
+            text-shadow: 4px 4px 4px rgba(0, 0, 0, 1);
+            font-size: 25px;
+            color: white;
+            white-space: nowrap;
+            backface-visibility: hidden;
+            animation: marquee 10s linear infinite;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        @keyframes marquee {
+            0% {
+                transform: translateX(0);
+            }
+            100% {
+                transform: translateX(-100%);
+            }
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-card {
+            background-color: #fefefe;
+            margin: 15% auto;
+            border-radius: 10px;
+        }
+
+        .modal-content {
+            display: flex;
+            flex-direction: column;
+                padding: 10px;
+        }
+
+        .modal-content h1 {
+            text-align: center;
+            font-size: 20px;
+            margin-bottom: 10px;
+            font-size: 35px;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .modal-content textarea {
+            text-indent: 20px;
+            font-size: 28px;
+            font-weight: 900;
+            max-width: 100%;
+            max-height: 40%;
+            width: 100%;
+            resize: none;
+        }
+
+        .modal-content .status-box {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+            margin-right: 5%;
+        }
+
+        .modal-content .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .modal-content .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .modal-content .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        .modal-content input:checked+.slider {
+            background-color: #2196F3;
+        }
+
+        .modal-content input:focus+.slider {
+            box-shadow: 0 0 1px #2196F3;
+        }
+
+        .modal-content input:checked+.slider:before {
+            transform: translateX(26px);
+        }
+
+        .modal-content .slider.round {
+            border-radius: 34px;
+        }
+
+        .modal-content .slider.round:before {
+            border-radius: 50%;
+        }
+
+        .modal-content .textspace {
+            width: 15%;
+        }
+
+        .modal-content .buttonSet {
+            margin-top: 5%;
+            justify-content: center;
+            align-items: center;
+            display: flex;
+            flex-direction: row;
+        }
+
+        .modal-content .btnfoot {
+            background-color: green;
+            color: white;
+            font-weight: 700;
+            padding: 10px;
+            margin: 5px;
+            width: 100%;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .modal-content .updt:hover {
+            background-color: blue;
+        }
+
+        .modal-content .cls:hover {
+            background-color: orangered;
+        }
+    </style>
+</head>
+<body>
+    <table class="tableanni" onselectstart="return false">
+        <thead>
+            <div class="header">
+                <h1>ANNOUNCEMENT</h1>
+            </div>
+            <tr>
+                <th>Id</th>
+                <th>Message</th>
+                <th>Status</th>
+                <th id="action">Action</th>
+            </tr>
+        </thead>
+        <tbody id="announcements-table-body">
+            <!-- Announcements will be dynamically inserted here -->
+        </tbody>
+    </table>
+
+    <div id="mod_main" onselectstart="return false">
+        <div id="mod1">
+            <div class="first-column">
+                <label class="label-txt" for="ann_speed">Speed</label>
+                <label class="label-txt" for="ann_font_weight">Font Weight</label>
+                <label class="label-txt" for="ann_font_size">Font-size</label>
+                <label class="label-txt" for="ann_font_color">Announcement Font-color</label>
+                <label class="label-txt" for="ann_bg_color">Background-color</label>
+            </div>
+            <div class="second-column">
+                <div class="colons">:</div>
+                <div class="colons">:</div>
+                <div class="colons">:</div>
+                <div class="colons">:</div>
+                <div class="colons">:</div>
+            </div>
+            <div class="third-column">
+                <iframe hidden name="hiddenFrame123" class="hideme"></iframe>
+                <form id="updateForm" method="post">
+                    <div class="modifier-groupa">
+                        <input class="inputa" type="number" id="ann_speed" name="ann_speed">
+                    </div>
+                    <div class="modifier-groupa">
+                        <div class="selecta modifier-groupa">
+                            <select class="inputa selecta" id="ann_font_weight" name="ann_font_weight" style="background:none; border:0;">
+                                <option value="100">Thin</option>
+                                <option value="400">Normal</option>
+                                <option value="700">Bold</option>
+                                <option value="900">Heavy</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modifier-groupa">
+                        <input class="inputa" type="number" id="ann_font_size" name="ann_font_size">
+                    </div>
+                    <div class="modifier-groupa">
+                        <input class="inputa" type="color" id="ann_font_color" name="ann_font_color">
+                    </div>
+                    <div class="modifier-groupa">
+                        <div class="new">
+                            <input class="inputa" type="input" id="ann_bg_color" name="ann_bg_color" oninput="setrefa()">
+                            <div id="reference13" class="referenceYarne"></div>
+                        </div>
+                    </div>
+                    <input id="updateyarnse" type="button" value="Update" onclick="updateMarquee()">
+                </form>
+            </div>
+        </div>
+        <div id="mod2">
+            <div class="marquee_parent">
+                <div class="marquee">
+                    <p class="runner" id="runner"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal" class="modal">
+        <div class="modal-card" id="modal-card">
+            <!-- Modal content will be loaded here dynamically -->
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        // Prevent multiple script executions
+        if (!window.annAnnouncementInitialized) {
+            window.annAnnouncementInitialized = true;
+
+            // Define global variables only once
+            if (typeof window.currentAnnouncementId === 'undefined') {
+                window.currentAnnouncementId = null;
+            }
+            let statusValue = 0;
+            let messageValue = '';
+
+            function setrefa() {
+                var reference13 = document.getElementById('reference13');
+                var bg_setrefa = document.getElementById('ann_bg_color').value;
+                reference13.style.backgroundColor = bg_setrefa;
+            }
+
+            function modalOpen(modalId, modalType, width, height, url) {
+                const modal = document.getElementById(modalId);
+                const modalCard = document.getElementById('modal-card');
+                modalCard.style.width = width;
+                modalCard.style.height = height;
+                modal.style.display = 'block';
+
+                const urlParams = new URLSearchParams(url.split('?')[1]);
+                window.currentAnnouncementId = urlParams.get('id');
+
+                // Load modal content
+                $.get(url, function(data) {
+                    modalCard.innerHTML = data;
+                    // Initialize modal content after loading
+                    fetchAnnouncement(window.currentAnnouncementId);
+                }).fail(function(err) {
+                    console.error('Error loading modal content:', err);
+                    modalCard.innerHTML = '<p>Error loading content</p>';
+                });
+            }
+
+            function modalClose(modalId, modalType, redirectUrl) {
+                const modal = document.getElementById(modalId);
+                modal.style.display = 'none';
+                fetchAnnouncements();
+                updateRunner();
+            }
+
+            function fetchAnnouncement(id) {
+                fetch(`/api/announcements/${id}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (!data.success) {
+                            console.error('Error fetching announcement:', data.error);
+                            $('#msg').val('Error loading message');
+                            $('.checky1').prop('checked', false);
+                            setStatus(false);
+                            return;
+                        }
+                        messageValue = data.message;
+                        statusValue = data.activated ? 1 : 0;
+                        $('#msg').val(messageValue);
+                        $('.checky1').prop('checked', data.activated);
+                        setStatus(data.activated);
+                    })
+                    .catch(err => {
+                        console.error('Fetch error:', err);
+                        $('#msg').val('Server error');
+                        $('.checky1').prop('checked', false);
+                        setStatus(false);
+                    });
+            }
+
+            function setStatus(checked) {
+                statusValue = checked ? 1 : 0;
+                $('#status-text').html(
+                    checked
+                        ? '<span style="color: green; font-weight: bold;">ACTIVE</span>'
+                        : '<span style="color: red; font-weight: bold;">INACTIVE</span>'
+                );
+            }
+
+            function updateAnnouncement() {
+                messageValue = $('#msg').val();
+                $.ajax({
+                    url: '/api/update-announcement',
+                    type: 'POST',
+                    data: {
+                        id: window.currentAnnouncementId,
+                        status: statusValue,
+                        message: messageValue
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            modalClose('modal', 'card', null);
+                        } else {
+                            console.error('Error updating announcement:', response.error);
+                            alert('Update failed: ' + response.error);
+                        }
+                    },
+                    error: function(err) {
+                        console.error('AJAX error:', err);
+                        alert('Server error while updating.');
+                    }
+                });
+            }
+
+            function fetchAnnouncements() {
+                fetch('/api/announcements')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (!data.success) {
+                            console.error('Error fetching announcements:', data.error);
+                            return;
+                        }
+
+                        const tbody = $('#announcements-table-body');
+                        tbody.empty();
+                        data.announcements_txt.forEach((message, index) => {
+                            const id = index + 1;
+                            const activated = data.activated[`ann${id}`];
+                            const row = `
+                                <tr>
+                                    <td>${id}</td>
+                                    <td>${message}</td>
+                                    <td><span style="color:${activated ? 'green' : 'red'}; font-size: 20px;">${activated ? 'Active' : 'Inactive'}</span></td>
+                                    <td><button id="mainbtn" onclick="modalOpen('modal', 'card', '450px', '', '/admin1/src/html/ann_modal_ann.html?id=${id}')">Modify</button></td>
+                                </tr>
+                            `;
+                            tbody.append(row);
+                        });
+
+                        // Set form values
+                        $('#ann_speed').val(data.ann_data.speed);
+                        $('#ann_font_weight').val(data.ann_data.fontweight);
+                        $('#ann_font_size').val(data.ann_data.fontsize);
+                        $('#ann_font_color').val(data.ann_data.color);
+                        $('#ann_bg_color').val(data.ann_data.bgcolor);
+                        $('#reference13').css('backgroundColor', data.ann_data.bgcolor);
+
+                        // Update runner
+                        updateRunner();
+                    })
+                    .catch(err => console.error('Fetch error:', err));
+            }
+
+            function updateRunner() {
+                $.ajax({
+                    url: '/api/footer',
+                    method: 'GET',
+                    success: function(data) {
+                        $("#runner").html(data || "No active announcements");
+                    },
+                    error: function(err) {
+                        console.error('Error fetching footer:', err);
+                        $("#runner").html("Error loading announcements");
+                    }
+                });
+
+                $.ajax({
+                    url: '/api/announcements',
+                    method: 'GET',
+                    success: function(data) {
+                        if (!data.success) {
+                            console.error('Error fetching announcements:', data.error);
+                            return;
+                        }
+                        const fontWeightMap = {
+                            "100": "Thin",
+                            "400": "Normal",
+                            "700": "Bold",
+                            "900": "Heavy"
+                        };
+                        const fontWeight = fontWeightMap[data.ann_data.fontweight] || data.ann_data.fontweight;
+
+                        $("#runner").css({
+                            "font-size": `${data.ann_data.fontsize}px`,
+                            "color": data.ann_data.color,
+                            "font-weight": fontWeight,
+                            "animation-duration": `${data.ann_data.speed}s`
+                        });
+                        $(".marquee_parent").css("background-color", data.ann_data.bgcolor);
+                    },
+                    error: function(err) {
+                        console.error('Error fetching announcement styles:', err);
+                    }
+                });
+            }
+
+            function updateMarquee() {
+                const formData = {
+                    ann_speed: $('#ann_speed').val(),
+                    ann_font_weight: $('#ann_font_weight').val(),
+                    ann_font_size: $('#ann_font_size').val(),
+                    ann_font_color: $('#ann_font_color').val(),
+                    ann_bg_color: $('#ann_bg_color').val()
+                };
+
+                $.ajax({
+                    url: '/api/update-marquee',
+                    type: 'POST',
+                    contentType: 'application/json; charset=utf-8',
+                    dataType: 'json',
+                    data: JSON.stringify(formData),
+                    xhrFields: { withCredentials: true }, // include cookies if needed
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    success: function(response) {
+                        if (response && response.success) {
+                            modalOpen('modal', 'card', '450px', '', '../../src/html/ann_update_ok.html');
+                            updateRunner();
+                        } else {
+                            console.error('Error updating marquee:', response && response.error);
+                            alert('Update failed: ' + (response && response.error));
+                        }
+                    },
+                    error: function(jqXHR, textStatus, errorThrown) {
+                        // Log full response for debugging
+                        console.error('AJAX error:', { textStatus, errorThrown, status: jqXHR.status, responseText: jqXHR.responseText });
+                        alert('Server error while updating: ' + (jqXHR.responseText || errorThrown));
+                    }
+                });
+            }
+
+            $(document).ready(function() {
+                fetchAnnouncements();
+                // Bind input event for message textarea
+                $(document).on('input', '#msg', function() {
+                    messageValue = this.value;
+                });
+                // Bind change event for status checkbox
+                $(document).on('change', '.checky1', function() {
+                    setStatus(this.checked);
+                });
+            });
+        }
+    </script>
+</body>
+</html>

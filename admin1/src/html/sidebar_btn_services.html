@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Services Table</title>
+</head>
+<body>
+    <div class="header">
+        <h1>SERVICES</h1>
+        <button id="mainbtn1" class="add-modify-btn" onclick="modalOpen('modal', 'card', '0px', '0px', '/admin1/src/html/serve_service_pop.html')">Modify</button>
+    </div>
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Service Id</th>
+                    <th>Service Name</th>
+                    <th>Service Initial</th>
+                    <th>Service Priority</th>
+                    <th>Extra Messages</th>
+                    <th>Service Status</th>
+                </tr>
+            </thead>
+            <tbody id="services-table-body">
+                <!-- Dynamically populated by JavaScript -->
+            </tbody>
+        </table>
+    </div>
+
+    <style>
+        body, .table-container {
+            user-select: none; /* Prevent text selection */
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #007bff;
+            color: #fff;
+            padding: 10px;
+        }
+
+        .table-container {
+            overflow: auto;
+            max-height: 500px;
+            margin: 10px;
+            font-family: sans-serif;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        th,
+        td {
+            padding: 8px;
+            border: 1px solid #ccc;
+            text-align: center;
+        }
+
+        th {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+
+        .add-modify-btn {
+            background-color: #28a745;
+            color: black;
+            border: none;
+            padding: 10px;
+            font-weight: 700;
+            border-radius: 5px;
+            margin-right: 10px;
+            cursor: pointer;
+        }
+
+        .add-modify-btn:hover {
+            background-color: #218838;
+        }
+
+        #mainbtn1 {
+            background-color: green;
+            color: white;
+            font-weight: 700;
+            margin-right: 10px;
+            padding-right: 0px;
+            width: 20%;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.3s;
+            height: 30px;
+        }
+
+        #mainbtn1:hover {
+            background-color: red;
+            color: black;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        
+       
+        .popup {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(0, 0, 0, 0.1);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .popup .form {
+        background-color: lime;
+        padding: 20px;
+        width: 500px;
+        border-radius: 5px;
+        box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .popup .label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 5px;
+        text-align: left;
+    }
+
+    .popup .input,
+    .popup .textarea {
+        width: 100%;
+        padding: 10px;
+        border-radius: 5px;
+        border: 1px solid #ccc;
+        margin-bottom: 10px;
+        box-sizing: border-box;
+    }
+
+    .popup .dropbtn {
+        background-color: #f9f9f9;
+        cursor: pointer;
+        font-size: 16px;
+        border: none;
+        width: 40%;
+        padding: 10px;
+        border-radius: 5px;
+        border: 1px solid #ccc;
+        margin-bottom: 10px;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    .popup .dropdown {
+        position: relative;
+        display: inline-block;
+        width: 100%;
+    }
+
+    .popup .button-group {
+        display: flex;
+        float: right;
+        justify-content: space-between;
+        margin-top: 20px;
+    }
+
+    .popup .save-btn {
+        padding: 10px;
+        border-radius: 5px;
+        cursor: pointer;
+        border: none;
+        font-weight: bold;
+        text-transform: uppercase;
+        color: #fff;
+        background-color: #008CBA;
+    }
+
+    .modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+    }
+
+    .modal-content {
+        background-color: white;
+        padding: 20px;
+        border-radius: 5px;
+        position: relative;
+        max-width: 600px;
+        width: 100%;
+    }
+
+   
+    </style>
+
+    <script>
+        console.log('Script loaded');
+        window.fetchServices = async function fetchServices() {
+            try {
+                const response = await fetch('/api/services', {
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include'
+                });
+                const result = await response.json();
+                console.log('Fetched services:', result);
+
+                if (result.success) {
+                    const tbody = document.getElementById('services-table-body');
+                    tbody.innerHTML = '';
+                    result.services.forEach(service => {
+                        const bgColor = service.status === '1' ? 'skyblue' : 'limegreen';
+                        const statusText = service.status === '1' ? 'REGULAR' : 'PRIORITY';
+                        const row = `
+                            <tr style="background-color: ${bgColor};">
+                                <td>${service.id}</td>
+                                <td>${service.service_name}</td>
+                                <td>${service.service_initial}</td>
+                                <td>${service.service_priority}</td>
+                                <td>${service.extra_msg}</td>
+                                <td>${statusText}</td>
+                            </tr>
+                        `;
+                        tbody.innerHTML += row;
+                    });
+                } else {
+                    console.error('Failed to fetch services:', result.error);
+                    alert('Error loading services: ' + result.error);
+                }
+            } catch (error) {
+                console.error('Error fetching services:', error.message, error.stack);
+                alert('Failed to connect to the server. Please try again.');
+            }
+        }
+
+        async function modalOpen(modalId, modalType, top, left, url) {
+            let modal = document.getElementById(modalId);
+            if (modal) {
+                modal.remove(); // Remove existing modal to prevent duplicates
+            }
+
+            modal = document.createElement('div');
+            modal.id = modalId;
+            modal.className = 'modal';
+            document.body.appendChild(modal);
+
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Failed to load modal content');
+                const content = await response.text();
+
+                // Create a temporary container to parse the HTML
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(content, 'text/html');
+                
+                // Create modal content container
+                const modalContent = document.createElement('div');
+                // modalContent.className = 'modal-content';
+                modalContent.style.top = top;
+                modalContent.style.left = left;
+                
+                // Add close button
+                const closeButton = document.createElement('span');
+               
+                closeButton.innerHTML = '&times;';
+                modalContent.appendChild(closeButton);
+
+                // Append the popup content (preserving original structure)
+                const popupContent = doc.querySelector('.popup').outerHTML;
+                modalContent.innerHTML += popupContent;
+
+                modal.appendChild(modalContent);
+                modal.style.display = 'flex';
+
+                // Execute scripts from the loaded content safely
+                const scripts = doc.querySelectorAll('script');
+                scripts.forEach(script => {
+                    const newScript = document.createElement('script');
+                    if (script.src) {
+                        newScript.src = script.src;
+                    } else {
+                        // Wrap script in an IIFE to avoid redeclaration errors
+                        newScript.textContent = `(function() { ${script.textContent} })();`;
+                    }
+                    document.body.appendChild(newScript);
+                });
+
+                // Add event listeners for closing the modal
+                closeButton.addEventListener('click', () => {
+                    modal.style.display = 'none';
+                });
+
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.style.display = 'none';
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading modal content:', error);
+                alert('Failed to load modal content. Please try again.');
+            }
+        }
+
+        // Fetch services when the page loads
+        window.fetchServices();
+    </script>
+</body>
+</html>

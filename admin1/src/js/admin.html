@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Admin Page</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/modal.css">
+    <style>
+        @font-face {
+            font-family: Gotham;
+            src: url('/GothamMedium.ttf');
+        }
+
+        @font-face {
+            font-family: Sacred;
+            src: url('/fonts/Sacred/Sacred Crowns.otf');
+        }
+
+        @font-face {
+            font-family: calibri;
+            src: url('/fonts/calibri/Calibri Bold.ttf');
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            height: 100vh;
+            width: 100vw;
+            margin: 0;
+            padding: 0;
+        }
+
+        header {
+            background-color: #333;
+            color: #fff;
+            padding: 1rem;
+            height: 10%;
+        }
+
+        .banner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .banner h1 {
+            font-size: 2rem;
+        }
+
+        .btns_banner {
+            display: flex;
+            justify-content: right;
+            align-items: center;
+        }
+
+        #update-btn {
+            background-color: #fff;
+            color: #333;
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        .bannerBtn {
+            margin: 5px;
+        }
+
+        main {
+            position: relative;
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            height: 90%;
+        }
+
+        .sidebar-btn {
+            height: 100%;
+            background-color: skyblue;
+            color: black;
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: block;
+            box-shadow: 4px 4px 4px rgba(0, 0, 0, 0.4);
+        }
+        
+
+        .sidebar-btn:hover {
+            background-color: #007bff;
+            font-size: 20px;
+            color: white;
+        }
+
+        .btn_active1 {
+            /* background-color: rgba(52, 0, 255, 0.8); */
+            /* box-shadow: 5px 5px 6px rgba(0, 0, 0, 1); */
+            color: white;
+            font-size: x-large;
+            
+        }
+
+        #settings-btn {
+            background-color: rgba(238, 83, 22, 0.8);
+            font-size: 20px;
+        }
+
+        .main-content {
+            position: relative;
+            height: 100%;
+            width: 80%;
+            background-color: aquamarine;
+            box-shadow: inset 2px 2px 2px black;
+                font-family: sans-serif;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                overflow-x: hidden;
+            }
+
+            header {
+                padding: 0.5rem;
+            }
+
+            .banner h1 {
+                font-size: 1.5rem;
+            }
+        }
+
+        @media (min-width: 768px) {
+            .sidebar {
+                display: block;
+                position: relative;
+                top: auto;
+                left: auto;
+                overflow: hidden;
+            }
+
+            .sidebar {
+                position: relative;
+                height: 100%;
+                width: 20%;
+                background-color: rgba(23, 50, 50, 0.200);
+                bottom: 0;
+                padding: 1rem;
+                backdrop-filter: blur(20px);
+            }
+
+            .sidebar-btn {
+                display: block;
+                width: 100%;
+                height: 60px;
+                margin-bottom: 0.5rem;
+            }
+
+            #settings {
+                bottom: 0;
+            }
+        }
+
+        .logocontainer {
+            position: absolute;
+            justify-content: center;
+            bottom: 0px;
+            margin-left: -15px;
+            width: 100%;
+            height: 35px;
+            background-color: #066d1f;
+        }
+
+        .logo {
+            background-image: url('/admin1/src/css/osti.png');
+            background-size: auto 30px;
+            background-repeat: no-repeat;
+            border-radius: 3px;
+            height: 100%;
+            display: block;
+            margin-left: 4vw;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="banner" onselectstart="return false">
+            <h1 id="nameTag">Welcome <span style="color: yellowgreen;" id="username"></span></h1>
+            <div class="btns_banner">
+                <a href="/logout"><button id="update-btn" class="bannerBtn">Logout</button></a>
+                <text id="update-btn2">Queue_v1.0</text>
+            </div>
+        </div>
+    </header>
+    <main onselectstart="return false">
+        <div class="sidebar" id="sidebar">
+            <!-- Sidebar buttons will be dynamically inserted here based on user role -->
+        </div>
+        <div class="logocontainer">
+            <div class="logo"></div>
+        </div>
+        <div class="main-content" id="main_content"></div>
+    </main>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+      $(document).ready(async function() {
+    const response = await fetch('/user-data');
+    const data = await response.json();
+    if (!data.success) {
+        window.location.href = '/';
+        return;
+    }
+
+    const { name, auth } = data.user;
+    $('#username').text(name);
+
+    const sidebar = $('#sidebar');
+    const buttons = [
+        { id: 'reprefresh', text: 'Dashboard', src: '/admin1/src/html/sidebar_btn_report.html' },
+        { id: 'ann_btn1', text: 'Announcement', src: '/admin1/src/html/ann_announcements.html' },
+        { id: 'ctrs_btn', text: 'Advertisements', src: '/admin1/src/html/media.html' },
+        { id: 'serve_btn', text: 'Services', src: '/admin1/src/html/sidebar_btn_services.html' },
+        { id: 'ctrs_btn', text: 'Counters', src: '/admin1/src/html/sidebar_btn_counters.html' },
+        
+    ];
+
+    if (auth === 'admin' || auth === 'user') {
+        buttons.forEach(btn => {
+            sidebar.append(
+                `<button class="sidebar-btn sidebtn" id="${btn.id}" onclick="load_data('sidebtn', this, 'main_content', '${btn.src}')">${btn.text}</button>`
+            );
+        });
+    }
+
+    // Load sidebar_btn_report.html and immediately trigger rep_overallrep.html
+    const userBtn = document.getElementById('reprefresh');
+    userBtn.classList.add('btn_active1');
+    load_data('sidebtn', userBtn, 'main_content', '/admin1/src/html/sidebar_btn_report.html', () => {
+        // Callback to simulate clicking "Overall Summary Report" after sidebar_btn_report.html loads
+        setTimeout(() => {
+            const overBtn = document.getElementById('over');
+            if (overBtn) {
+                load_data('rep_but', overBtn, 'contentado', '/admin1/src/html/rep_overallrep.html');
+                overBtn.classList.add('btn_active');
+            }
+        }, 100); // Small delay to ensure DOM is ready
+    });
+
+    const baseUrl = window.location.origin;
+    fetch(`${baseUrl}/api/accounts`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('Accounts:', data.accounts);
+            } else {
+                console.error('Error:', data.error);
+            }
+        })
+        .catch(err => console.error('Fetch error:', err));
+});
+
+// Declare currentLoadedSrc globally
+let currentLoadedSrc = '';
+
+// Ensure tigload function is available (defined in sidebar_btn_report.html)
+function load_data(group, activator, target, src, callback) {
+    if (currentLoadedSrc === src) {
+        return; // Skip if the same content is already loaded
+    }
+    currentLoadedSrc = src;
+    var btn = document.getElementsByClassName(group);
+    for (let i = 0; i < btn.length; i++) {
+        btn[i].classList.remove('btn_active1');
+    }
+    activator.classList.add('btn_active1');
+    var div = '#' + target;
+    $.get(src, function(data) {
+        $(div).html(data);
+        if (callback) callback(); // Execute callback after content is loaded
+        if (src === '/admin1/src/html/ann_announcements.html') {
+                    window.annAnnouncementInitialized = false;
+                }
+    }).fail(function(jqXHR, textStatus, errorThrown) {
+        console.error('Error loading content:', textStatus, errorThrown);
+        $(div).html('<p>Error loading content. Please try again.</p>');
+    });
+}
+    </script>
+</body>
+</html>

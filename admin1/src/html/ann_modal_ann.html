@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Announcement</title>
+</head>
+<body>
+    <div class="modal-content">
+        <h1>Set message</h1>
+        <textarea id="msg" rows="5" cols="53" style="resize: none;"></textarea>
+        <h1>Set status</h1>
+        <div class="status-box">
+            <label class="switch">
+                <input type="checkbox" class="checky1" name="status1">
+                <span class="slider round"></span>
+            </label>
+            <div class="textspace">
+                <span id="status-text"></span>
+            </div>
+        </div>
+        <div class="buttonSet">
+            <button class="updt btnfoot" onclick="updateAnnouncement()">Update</button>
+            <button class="cls btnfoot" onclick="modalClose('modal', 'card', null)">Close</button>
+        </div>
+    </div>
+</body>
+</html>

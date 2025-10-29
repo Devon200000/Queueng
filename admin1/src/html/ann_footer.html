@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Announcement Footer</title>
+</head>
+<body>
+   <script>
+    $(document).ready(function() {
+        // Fetch announcement text
+        $.ajax({
+            url: '/api/footer',
+            method: 'GET',
+            success: function(data) {
+                $(".runner").html(data || "No active announcements");
+            },
+            error: function(err) {
+                console.error('Error fetching footer:', err);
+                $(".runner").html("Error loading announcements");
+            }
+        });
+
+        // Fetch styling data
+        $.ajax({
+            url: '/api/announcements',
+            method: 'GET',
+            success: function(data) {
+                if (!data.success) {
+                    console.error('Error fetching announcements:', data.error);
+                    return;
+                }
+                // Apply styling to marquee
+                $(".marquee_parent").css("background-color", data.ann_data.bgcolor);
+                $(".runner").css({
+                    "font-size": `${data.ann_data.fontsize}px`,
+                    "color": data.ann_data.color,
+                    "font-weight": data.ann_data.fontweight,
+                    "animation-duration": `${data.ann_data.speed}s` // Set animation duration
+                });
+            },
+            error: function(err) {
+                console.error('Error fetching announcement styles:', err);
+            }
+        });
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Counters Report</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <iframe hidden name="hiddenFrame1" class="hideme"></iframe>
+
+  <div class="headera">
+    <div class="column0">
+      <div class="counter_label">Counter:</div>
+      <select class="counter_input" id="counter_id" name="counter_id">
+        <option value="all">All</option>
+      </select>
+    </div>
+    <div class="column1">
+      <label for="date_from">Date From:</label>
+      <input style="font-weight: 700;" type="date" id="date_from" name="date_from">
+    </div>
+    <div class="column2">
+      <label for="date_to">Date To:</label>
+      <input style="font-weight: 700;" type="date" id="date_to" name="date_to">
+    </div>
+    <div class="esp_col">
+      <div class="esp_data">Export Data</div>
+      <br>
+      <div class="esp_input_cage" id="add_rep_export">
+        <select class="esp_input" id="select_form">
+          <option value="excel" style="font-weight: 700;">EXCEL File</option>
+          <option value="pdf" style="font-weight: 700;">PDF file</option>
+        </select>
+      </div>
+    </div>
+    <div class="esp_col">
+      <div class="esp_col_cage" onclick="generate_data()">Generate <br>Data File</div>
+    </div>
+    <p><a hidden id="csv_export" href="/src/reports/backup/backup.csv">Download CSV</a></p>
+    <p><a id="pdf_export" href="/src/reports/Counters/pdf/CardBank_ISLAMIC_report.pdf" hidden>Download PDF</a></p>
+  </div>
+
+  <div class="esp_row_02" id="add_counter_data">
+    <div class="oluhan_cntr">TICKET SUMMARY</div>
+    <table>
+      <thead>
+        <tr>
+          <th class="c1" rowspan="3">COUNTER</th>
+          <th class="t1" rowspan="3">TOTAL TICKETS</th>
+          <th class="b1" colspan="7">BREAKDOWN</th>
+        </tr>
+        <tr>
+          <th rowspan="2">Finish</th>
+          <th rowspan="2">Held</th>
+          <th rowspan="2">Forwarded</th>
+          <th colspan="4">Voided</th>
+        </tr>
+        <tr>
+          <th class="void_sub">Cancelled</th>
+          <th class="void_sub">No-show</th>
+          <th class="void_sub">Incomplete</th>
+          <th class="void_sub">Others</th>
+        </tr>
+      </thead>
+      <tbody id="ticket-summary-body">
+        <tr><td colspan="9">Loading data...</td></tr>
+      </tbody>
+    </table>
+
+    <br>
+
+    <div class="time_cntr">TIME SUMMARY</div>
+    <table>
+      <thead>
+        <tr>
+          <th class="c1" rowspan="3">COUNTER</th>
+          <th class="t1" colspan="3">AVERAGE TIME</th>
+          <th class="b1" colspan="4">RATE</th>
+        </tr>
+        <tr>
+          <th rowspan="2">Waiting Time</th>
+          <th rowspan="2">Serving Time</th>
+          <th rowspan="2">Turn-around Time</th>
+        </tr>
+        <tr>
+          <th>Shortest Serving Time</th>
+          <th>Longest Serving Time</th>
+          <th>Shortest Waiting Time</th>
+          <th>Longest Waiting Time</th>
+        </tr>
+      </thead>
+      <tbody id="time-summary-body">
+        <tr><td colspan="8">Loading data...</td></tr>
+      </tbody>
+    </table>
+
+    <br>
+
+    <div class="time_cntr">TICKETS DATA</div>
+    <table>
+      <thead>
+        <tr>
+          <th class="t1" colspan="2">TICKET DATA</th>
+          <th class="b1" colspan="7">TIME DATA</th>
+        </tr>
+        <tr>
+          <th rowspan="2">Service Name</th>
+          <th rowspan="2">Ticket</th>
+          <th>Status</th>
+          <th>Counter</th>
+          <th>Dispensed Time</th>
+          <th>Called Time</th>
+          <th>Serve Time</th>
+          <th>Waiting Time</th>
+          <th>End Time</th>
+        </tr>
+      </thead>
+      <tbody id="ticket-data-body">
+        <tr><td colspan="9">Loading data...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    $(document).ready(function() {
+      const today = new Date().toISOString().split('T')[0];
+      $('#date_from').val(today);
+      $('#date_to').val(today);
+
+      // Fetch counters and populate dropdown
+      $.ajax({
+        url: '/api/counters',
+        method: 'GET',
+        success: function(data) {
+          if (data.success && Array.isArray(data.counters)) {
+            const counterSelect = $('#counter_id');
+            counterSelect.empty();
+            counterSelect.append('<option value="all">All</option>');
+            data.counters.forEach(counter => {
+              counterSelect.append(`<option class="ctrlist" value="${counter.counter_num}">${counter.counter_num}</option>`);
+            });
+            update_esp_report(); // Trigger report update after counters are loaded
+          } else {
+            console.error('Error fetching counters:', data.error || 'Invalid data structure');
+            $('#ticket-summary-body').html('<tr><td colspan="9">Error loading counter data</td></tr>');
+            $('#time-summary-body').html('<tr><td colspan="8">Error loading counter data</td></tr>');
+            $('#ticket-data-body').html('<tr><td colspan="9">Error loading counter data</td></tr>');
+            alert('Failed to load counter data. Please try again.');
+          }
+        },
+        error: function(jqXHR, textStatus, errorThrown) {
+          console.error('Error fetching counters:', textStatus, errorThrown);
+          $('#ticket-summary-body').html('<tr><td colspan="9">Error loading counter data</td></tr>');
+          $('#time-summary-body').html('<tr><td colspan="8">Error loading counter data</td></tr>');
+          $('#ticket-data-body').html('<tr><td colspan="9">Error loading counter data</td></tr>');
+          alert('Failed to load counter data. Please try again.');
+        }
+      });
+
+      // Event listeners
+      $('#counter_id, #date_from, #date_to').on('change', update_esp_report);
+
+      window.generate_data = function() {
+        const start = $('#date_from').val();
+        const end = $('#date_to').val();
+        const form = $('#select_form').val();
+        const cntr_id = $('#counter_id').val();
+
+        if (!start || !end) {
+          alert('Please select both start and end dates.');
+          return;
+        }
+
+        $.ajax({
+          url: `/api/counter_reports?date=${start},${end}&cntr=${cntr_id}`,
+          method: 'GET',
+          success: function(data) {
+            if (data.success) {
+              // Update Ticket Summary
+              let ticketSummaryHtml = data.ticketSummary && data.ticketSummary.length
+                ? data.ticketSummary.map(row => `
+                    <tr>
+                      <td>${row.counter || 'All'}</td>
+                      <td><span style="color:red;">${row.total_sum || 0}</span></td>
+                      <td>${row.finish || 0}</td>
+                      <td>${row.held || 0}</td>
+                      <td>${row.forwarded || 0}</td>
+                      <td>${row.cancelled_sum || 0}</td>
+                      <td>${row.no_show_sum || 0}</td>
+                      <td>${row.incomplete_sum || 0}</td>
+                      <td class="othersbtn">${row.others_sum || 0}</td>
+                    </tr>
+                  `).join('')
+                : '<tr><td colspan="9">No ticket summary data available</td></tr>';
+              $('#ticket-summary-body').html(ticketSummaryHtml);
+
+              // Update Time Summary
+              let timeSummaryHtml = data.timeSummary && data.timeSummary.length
+                ? data.timeSummary.map(row => `
+                    <tr>
+                      <td>${row.counter || 'All'}</td>
+                      <td>${row.avg_waiting || '--'}</td>
+                      <td>${row.avg_duration || '--'}</td>
+                      <td>${row.total_avg_lead_time || '--'}</td>
+                      <td>${row.shortest_duration || '--'}</td>
+                      <td>${row.longest_duration || '--'}</td>
+                      <td>${row.shortest_waiting || '--'}</td>
+                      <td>${row.longest_waiting || '--'}</td>
+                    </tr>
+                  `).join('')
+                : '<tr><td colspan="8">No time summary data available</td></tr>';
+              $('#time-summary-body').html(timeSummaryHtml);
+
+              // Update Ticket Data
+              let ticketDataHtml = data.ticketData && data.ticketData.length
+                ? (function() {
+                    const uniqueTimes = new Set();
+                    return data.ticketData
+                      .filter(row => {
+                        if (!uniqueTimes.has(row.dispensea)) {
+                          uniqueTimes.add(row.dispensea);
+                          return true;
+                        }
+                        return false;
+                      })
+                      .map(row => `
+                        <tr>
+                          <td>${row.service_name || '--'}</td>
+                          <td>${row.ticket || (row.initiala + row.ticketa) || '--'}</td>
+                          <td>${row.statusa || '--'}</td>
+                          <td>${row.countera || '--'}</td>
+                          <td>${row.dispensea || '--'}</td>
+                          <td>${row.start_timea || '--'}</td>
+                          <td>${row.durationa || '--'}</td>
+                          <td>${row.waitinga || '--'}</td>
+                          <td>${row.end_timea || '--'}</td>
+                        </tr>
+                      `).join('');
+                  })()
+                : '<tr><td colspan="9">No ticket data available</td></tr>';
+              $('#ticket-data-body').html(ticketDataHtml);
+
+              // Export logic
+              if (form === 'excel') {
+                exportToExcel(start, end, cntr_id);
+              } else if (form === 'pdf') {
+                exportToPDF(start, end, cntr_id);
+              }
+            } else {
+              console.error('Error fetching report data:', data.error || 'Invalid response');
+              $('#ticket-summary-body').html('<tr><td colspan="9">Error loading data</td></tr>');
+              $('#time-summary-body').html('<tr><td colspan="8">Error loading data</td></tr>');
+              $('#ticket-data-body').html('<tr><td colspan="9">Error loading data</td></tr>');
+            }
+          },
+          error: function(jqXHR, textStatus, errorThrown) {
+            console.error('Error fetching report data:', textStatus, errorThrown);
+            $('#ticket-summary-body').html('<tr><td colspan="9">Error loading data</td></tr>');
+            $('#time-summary-body').html('<tr><td colspan="8">Error loading data</td></tr>');
+            $('#ticket-data-body').html('<tr><td colspan="9">Error loading data</td></tr>');
+          }
+        });
+      };
+
+      function update_esp_report() {
+        const cntr = $('#counter_id').val();
+        const start = $('#date_from').val();
+        const end = $('#date_to').val();
+        const date_range = `${start},${end}`;
+
+        if (!start || !end) {
+          $('#ticket-summary-body').html('<tr><td colspan="9">Please select both dates</td></tr>');
+          $('#time-summary-body').html('<tr><td colspan="8">Please select both dates</td></tr>');
+          $('#ticket-data-body').html('<tr><td colspan="9">Please select both dates</td></tr>');
+          return;
+        }
+
+        $.ajax({
+          url: `/api/counter_reports?date=${date_range}&cntr=${cntr}`,
+          method: 'GET',
+          success: function(data) {
+            if (data.success) {
+              // Ticket Summary
+              let ticketSummaryHtml = data.ticketSummary && data.ticketSummary.length
+                ? data.ticketSummary.map(row => `
+                    <tr>
+                      <td>${row.counter || 'All'}</td>
+                      <td><span style="color:red;">${row.total_sum || 0}</span></td>
+                      <td>${row.finish || 0}</td>
+                      <td>${row.held || 0}</td>
+                      <td>${row.forwarded || 0}</td>
+                      <td>${row.cancelled_sum || 0}</td>
+                      <td>${row.no_show_sum || 0}</td>
+                      <td>${row.incomplete_sum || 0}</td>
+                      <td class="othersbtn">${row.others_sum || 0}</td>
+                    </tr>
+                  `).join('')
+                : '<tr><td colspan="9">No ticket summary data available</td></tr>';
+              $('#ticket-summary-body').html(ticketSummaryHtml);
+
+              // Time Summary
+              let timeSummaryHtml = data.timeSummary && data.timeSummary.length
+                ? data.timeSummary.map(row => `
+                    <tr>
+                      <td>${row.counter || 'All'}</td>
+                      <td>${row.avg_waiting || '--'}</td>
+                      <td>${row.avg_duration || '--'}</td>
+                      <td>${row.total_avg_lead_time || '--'}</td>
+                      <td>${row.shortest_duration || '--'}</td>
+                      <td>${row.longest_duration || '--'}</td>
+                      <td>${row.shortest_waiting || '--'}</td>
+                      <td>${row.longest_waiting || '--'}</td>
+                    </tr>
+                  `).join('')
+                : '<tr><td colspan="8">No time summary data available</td></tr>';
+              $('#time-summary-body').html(timeSummaryHtml);
+
+              // Ticket Data
+              let ticketDataHtml = data.ticketData && data.ticketData.length
+                ? (function() {
+                    const uniqueTimes = new Set();
+                    return data.ticketData
+                      .filter(row => {
+                        if (!uniqueTimes.has(row.dispensea)) {
+                          uniqueTimes.add(row.dispensea);
+                          return true;
+                        }
+                        return false;
+                      })
+                      .map(row => `
+                        <tr>
+                          <td>${row.service_name || '--'}</td>
+                          <td>${row.ticket || (row.initiala + row.ticketa) || '--'}</td>
+                          <td>${row.statusa || '--'}</td>
+                          <td>${row.countera || '--'}</td>
+                          <td>${row.dispensea || '--'}</td>
+                          <td>${row.start_timea || '--'}</td>
+                          <td>${row.durationa || '--'}</td>
+                          <td>${row.waitinga || '--'}</td>
+                          <td>${row.end_timea || '--'}</td>
+                        </tr>
+                      `).join('');
+                  })()
+                : '<tr><td colspan="9">No ticket data available</td></tr>';
+              $('#ticket-data-body').html(ticketDataHtml);
+            } else {
+              console.error('Error fetching report data:', data.error || 'Invalid response');
+              $('#ticket-summary-body').html('<tr><td colspan="9">Error loading data</td></tr>');
+              $('#time-summary-body').html('<tr><td colspan="8">Error loading data</td></tr>');
+              $('#ticket-data-body').html('<tr><td colspan="9">Error loading data</td></tr>');
+            }
+          },
+          error: function(jqXHR, textStatus, errorThrown) {
+            console.error('Error fetching report data:', textStatus, errorThrown);
+            $('#ticket-summary-body').html('<tr><td colspan="9">Error loading data</td></tr>');
+            $('#time-summary-body').html('<tr><td colspan="8">Error loading data</td></tr>');
+            $('#ticket-data-body').html('<tr><td colspan="9">Error loading data</td></tr>');
+          }
+        });
+      }
+
+      // Tooltip functionality
+      const tooltip = $('<div id="tooltip"></div>').appendTo('body');
+      let mouseX, mouseY;
+      $(document).mousemove(function(event) {
+        mouseX = event.pageX;
+        mouseY = event.pageY;
+      });
+
+      function showTooltip(event, data) {
+        const screenWidth = $('body').width();
+        tooltip.text(data).css({
+          display: 'block',
+          position: 'absolute',
+          top: mouseY + 'px',
+          right: (screenWidth - mouseX) + 'px',
+          color: 'white',
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          padding: '10px',
+          border: '1px solid #ccc',
+          zIndex: '9999'
+        });
+      }
+
+      function hideTooltip() {
+        tooltip.empty().hide();
+      }
+
+      // Modal open function
+      window.modalOpen = function(modal, card, x, y, url) {
+        console.log(`Opening modal with URL: ${url}`);
+        $.get(url, function(data) {
+          $('body').append(`<div id="${modal}" class="${card}
+
+">${data}</div>`);
+        }).fail(function(jqXHR, textStatus, errorThrown) {
+          console.error('Error loading modal content:', textStatus, errorThrown);
+          alert('Failed to load modal content.');
+        });
+      };
+
+      function exportToExcel(start, end, cntr_id) {
+  const wb = XLSX.utils.book_new();
+  wb.Props = {
+    Title: `Counters Report ${start} to ${end}`,
+    Author: "CardBank ISLAMIC",
+    CreatedDate: new Date(),
+  };
+
+  // Create a single worksheet for all data
+  const ws = XLSX.utils.json_to_sheet([], { skipHeader: true });
+  let currentRow = 0;
+
+  // Helper function to add a title row
+  function addTitleRow(title) {
+    XLSX.utils.sheet_add_aoa(ws, [[title]], { origin: { r: currentRow, c: 0 } });
+    ws['!merges'] = ws['!merges'] || [];
+    ws['!merges'].push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: 8 } });
+    currentRow += 2; // Add space after title
+  }
+
+  // Helper function to add a table
+  function addTable(headers, bodySelector, colWidths) {
+    // Add headers
+    XLSX.utils.sheet_add_aoa(ws, headers, { origin: { r: currentRow, c: 0 } });
+    currentRow += headers.length;
+
+    // Add data rows
+    const data = [];
+    $(bodySelector).find('tr').each(function () {
+      const row = [];
+      $(this).find('td').each(function () {
+        row.push($(this).text());
+      });
+      data.push(row);
+    });
+    if (data.length > 0) {
+      XLSX.utils.sheet_add_aoa(ws, data, { origin: { r: currentRow, c: 0 } });
+      currentRow += data.length;
+    } else {
+      XLSX.utils.sheet_add_aoa(ws, [['No data available']], { origin: { r: currentRow, c: 0 } });
+      ws['!merges'] = ws['!merges'] || [];
+      ws['!merges'].push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: 8 } });
+      currentRow++;
+    }
+    currentRow++; // Add space after table
+
+    // Set column widths
+    ws['!cols'] = colWidths.map(width => ({ wch: width }));
+  }
+
+  // Add Report Header
+  XLSX.utils.sheet_add_aoa(ws, [['CardBank ISLAMIC'], ['Counters Report'], [`Date Range: ${start} to ${end} (Counter: ${cntr_id})`]], { origin: { r: currentRow, c: 0 } });
+  ws['!merges'] = ws['!merges'] || [];
+  ws['!merges'].push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: 8 } });
+  ws['!merges'].push({ s: { r: currentRow + 1, c: 0 }, e: { r: currentRow + 1, c: 8 } });
+  ws['!merges'].push({ s: { r: currentRow + 2, c: 0 }, e: { r: currentRow + 2, c: 8 } });
+  currentRow += 4; // Space after header
+
+  // Ticket Summary
+  addTitleRow('TICKET SUMMARY');
+  const ticketSummaryHeaders = [
+    ['COUNTER', 'TOTAL TICKETS', 'BREAKDOWN', '', '', '', '', '', ''],
+    ['', '', 'Finish', 'Held', 'Forwarded', 'Voided', '', '', ''],
+    ['', '', '', '', '', 'Cancelled', 'No-show', 'Incomplete', 'Others'],
+  ];
+  addTable(ticketSummaryHeaders, '#ticket-summary-body', [15, 15, 10, 10, 10, 10, 10, 10, 10]);
+
+  // Time Summary
+  addTitleRow('TIME SUMMARY');
+  const timeSummaryHeaders = [
+    ['COUNTER', 'AVERAGE TIME', '', '', 'RATE', '', '', ''],
+    ['', 'Waiting Time', 'Serving Time', 'Turn-around Time', 'Shortest Serving Time', 'Longest Serving Time', 'Shortest Waiting Time', 'Longest Waiting Time'],
+  ];
+  addTable(timeSummaryHeaders, '#time-summary-body', [15, 15, 15, 15, 15, 15, 15, 15]);
+
+  // Ticket Data
+  addTitleRow('TICKETS DATA');
+  const ticketDataHeaders = [
+    ['TICKET DATA', '', 'TIME DATA', '', '', '', '', '', ''],
+    ['Service Name', 'Ticket', 'Status', 'Counter', 'Dispensed Time', 'Called Time', 'Serve Time', 'Waiting Time', 'End Time'],
+  ];
+  addTable(ticketDataHeaders, '#ticket-data-body', [20, 10, 10, 10, 15, 15, 15, 15, 15]);
+
+  // Append worksheet to workbook
+  XLSX.utils.book_append_sheet(wb, ws, 'Counters Report');
+
+  // Write the Excel file
+  XLSX.writeFile(wb, `Counters_Report_${start}_to_${end}_${cntr_id}.xlsx`);
+}
+
+    function exportToPDF(start, end, cntr_id) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF('p', 'mm', 'a4');
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 10;
+  let yOffset = margin;
+
+  // Helper function to add text with centered alignment
+  function addCenteredText(text, y, size, color) {
+    doc.setTextColor(...color);
+    doc.setFontSize(size);
+    doc.text(text, pageWidth / 2, y, { align: 'center' });
+  }
+
+  // Helper function to add a colored title block with border
+  function addTitleBlock(title, y, height, color) {
+    const titleWidth = pageWidth - 2 * margin; // Match table width (100% minus margins)
+    doc.setFillColor(...color);
+    doc.rect(margin, y, titleWidth, height, 'F');
+    doc.setDrawColor(0, 0, 0); // Black border
+    doc.rect(margin, y, titleWidth, height, 'S');
+    addCenteredText(title, y + height / 1.9, 16, [255, 255, 255]); // White text
+    return y + height;
+  }
+
+  // Header
+  yOffset = addTitleBlock('CARDBANK ISLAMIC', yOffset, 10, [255, 98, 0]); // Orange (#FF6200)
+  yOffset += 2;
+  yOffset = addTitleBlock('Queue System Report', yOffset, 10, [255, 98, 0]); // Orange (#FF6200)
+  addCenteredText(`Start: ${start} End: ${end}`, yOffset + 12, 12, [0, 0, 0]); // Black text
+  yOffset += 15;
+
+  // Ticket Summary
+  yOffset = addTitleBlock('TICKET SUMMARY', yOffset, 10, [70, 130, 180]); // Steel blue (#4682B4)
+  yOffset += 1;
+  const ticketTable = document.querySelector('table:nth-of-type(1)');
+  html2canvas(ticketTable, { scale: 2, backgroundColor: null }).then(canvas => {
+    const imgData = canvas.toDataURL('image/png');
+    const imgWidth = pageWidth - 2 * margin;
+    const imgHeight = canvas.height * imgWidth / canvas.width;
+    if (yOffset + imgHeight > doc.internal.pageSize.getHeight() - margin) {
+      doc.addPage();
+      yOffset = margin;
+    }
+    doc.addImage(imgData, 'PNG', margin, yOffset, imgWidth, imgHeight);
+    yOffset += imgHeight + 10;
+
+    // Time Summary
+    yOffset = addTitleBlock('TIME SUMMARY', yOffset, 10, [70, 130, 180]); // Steel blue (#4682B4)
+    yOffset += 1;
+    const timeTable = document.querySelector('table:nth-of-type(2)');
+    html2canvas(timeTable, { scale: 2, backgroundColor: null }).then(canvas => {
+      const imgData = canvas.toDataURL('image/png');
+      const imgWidth = pageWidth - 2 * margin;
+      const imgHeight = canvas.height * imgWidth / canvas.width;
+      if (yOffset + imgHeight > doc.internal.pageSize.getHeight() - margin) {
+        doc.addPage();
+        yOffset = margin;
+      }
+      doc.addImage(imgData, 'PNG', margin, yOffset, imgWidth, imgHeight);
+      yOffset += imgHeight + 10;
+
+      // Tickets Data
+      yOffset = addTitleBlock('TICKETS DATA', yOffset, 10, [70, 130, 180]); // Steel blue (#4682B4)
+      yOffset += 1;
+      const ticketDataTable = document.querySelector('table:nth-of-type(3)');
+      html2canvas(ticketDataTable, { scale: 2, backgroundColor: null }).then(canvas => {
+        const imgData = canvas.toDataURL('image/png');
+        const imgWidth = pageWidth - 2 * margin;
+        const imgHeight = canvas.height * imgWidth / canvas.width;
+        if (yOffset + imgHeight > doc.internal.pageSize.getHeight() - margin) {
+          doc.addPage();
+          yOffset = margin;
+        }
+        doc.addImage(imgData, 'PNG', margin, yOffset, imgWidth, imgHeight);
+        doc.save(`Counters_Report_${start}_to_${end}_${cntr_id}.pdf`);
+      });
+    });
+  });
+}
+});
+  </script>
+
+  <style>
+    .esp_row_02 {
+      position: absolute;
+      top: 75px;
+      left: 0px;
+      bottom: 0px;
+      right: 0px;
+      overflow: auto;
+      padding: 10px;
+    }
+
+    .forma {
+      display: flex;
+      flex-direction: row;
+    }
+
+    * {
+      text-align: center;
+    }
+
+    input[type="date"] {
+      padding: 10px;
+      font-size: 16px;
+      border: 2px solid gray;
+      border-radius: 4px;
+      box-sizing: border-box;
+      margin-top: 10px;
+    }
+
+    label {
+      display: block;
+      margin-top: 4%;
+      margin-right: 5px;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+
+    .headera {
+      background-color: #f2f2f2;
+      padding: 10px;
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      height: 70px;
+    }
+
+    .column0 {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      width: 25%;
+    }
+
+    .column1, .column2 {
+      display: flex;
+      justify-content: left;
+      width: 35%;
+    }
+
+    table {
+      width: 100%;
+      border: 1px solid;
+      border-collapse: collapse;
+      margin: 0;
+      padding: 0;
+    }
+
+    thead th {
+      background-color: green;
+      justify-content: center;
+      text-align: center;
+      align-items: center;
+      font-size: 18px;
+      padding: 3px;
+      font-weight: bolder;
+      border: 1px solid black;
+    }
+
+    tbody td {
+      border: 1px solid black;
+      padding: 8px;
+    }
+
+    tbody tr:nth-child(even) {
+      background-color: #f9f9f9;
+    }
+
+    tbody tr:nth-child(odd) {
+      background-color: lightgrey;
+    }
+
+    .c1, .t1, .b1 {
+      font-size: 20px;
+      background-color: skyblue;
+    }
+
+    .void_sub {
+      font-size: 15px;
+      background-color: darkgrey;
+    }
+
+    .esp_col_cage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      margin-top: 2%;
+      display: flex;
+      text-align: center;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 700;
+      background-color: skyblue;
+      color: black;
+      letter-spacing: 2px;
+      border: 1px solid black;
+      border-radius: 8px;
+      box-shadow: 2px 2px 2px black;
+      cursor: pointer;
+      transition: 0.1s all;
+    }
+
+    .esp_col_cage:active {
+      transform: scale(0.9);
+      box-shadow: 2px 2px 2px black;
+    }
+
+    .esp_col {
+      position: relative;
+      width: 200px;
+      height: 100%;
+      text-align: center;
+    }
+
+    .esp_input_cage {
+      position: relative;
+      width: 100%;
+      height: 70%;
+    }
+
+    .esp_data {
+      font-weight: 900;
+      margin-bottom: -10px;
+      font-size: 15px;
+    }
+
+    .esp_input, .counter_input {
+      position: relative;
+      font-weight: 700;
+      width: 80%;
+      height: 70%;
+    }
+
+    .counter_label {
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .ctrlist {
+      font-weight: 700;
+    }
+
+    .oluhan_cntr, .time_cntr {
+      position: sticky;
+      top: 0;
+      font-size: 25px;
+      background-color: gray;
+      color: white;
+      padding: 5px;
+      border: 1px solid black;
+    }
+
+    .othersbtn {
+      cursor: pointer;
+    }
+
+    #tooltip {
+      display: none;
+    }
+  </style>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body onselectstart="return false">
+  <div class="container">
+    <div class="login-form">
+      <label class="label_login" for="counter_id">Counter ID</label>
+      <input class="mami" type="text" id="counter_id" name="counter_id" placeholder="Enter Counter ID" required />
+      <label class="label_incorrect" style="display: none;" for="counter_id">ID not registered! Try again.</label>
+      <button class="login_btn" type="button" onclick="checkData();">LOGIN</button>
+    </div>
+  </div>
+
+  <script>
+  function checkData() {
+    const counterId = document.getElementById('counter_id').value.trim();
+    if (!counterId) {
+        alert('Please enter a Counter ID');
+        return;
+    }
+
+    const host = window.location.origin;
+    fetch(`${host}/caller/login?counter_id=${encodeURIComponent(counterId)}`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' }
+    })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                localStorage.setItem('counter_id', counterId);
+                window.location.href = `${host}/admin1/caller.html`; // Updated path
+            } else {
+                const errorMessage = data.message || 'ID not registered! Try again.';
+                console.error('Login failed:', errorMessage);
+                document.querySelector('.label_incorrect').style.display = 'block';
+                document.querySelector('.label_incorrect').textContent = errorMessage;
+            }
+        })
+        .catch(err => {
+            console.error('Error during login:', err.message || 'Network or server error');
+            alert('Error during login: Unable to connect to the server');
+            document.querySelector('.label_incorrect').style.display = 'block';
+            document.querySelector('.label_incorrect').textContent = 'Unable to connect to the server';
+        });
+}
+  </script>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Counter</title>
+    <style>
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #007bff;
+            color: #fff;
+            padding: 10px;
+        }
+
+        #dropdownbtn {
+            font-weight: 900;
+            font-size: 15px;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        #selectctr {
+            font-weight: 900;
+            font-size: 15px;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            border: solid black;
+            border-width: 10px;
+        }
+
+        #refresher {
+            position: absolute;
+            height: 4%;
+            width: 5%;
+            right: 15%;
+            background-color: skyblue;
+        }
+
+        .ctrlist {
+            font-weight: 900;
+            font-size: 15px;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        #chkbox, #chkboxgroup {
+            height: 20px;
+            width: 50%;
+        }
+
+        #SubmitData {
+            position: absolute;
+            height: 5%;
+            width: 10%;
+            margin-top: 10px;
+            right: 20px;
+            background-color: gray;
+        }
+
+        #SubmitData:active {
+            box-shadow: inset 4px 4px 4px black;
+        }
+
+        .table-container {
+            overflow: auto;
+            max-height: 500px;
+            margin: 10px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        th, td {
+            padding: 8px;
+            border: 1px solid #ccc;
+            text-align: center;
+        }
+
+        th {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        tr:nth-child(odd) {
+            background-color: skyblue;
+        }
+
+        tr:nth-child(even) {
+            background-color: limegreen;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background-color: #fff;
+            margin: 100px auto;
+            padding: 20px;
+            width: 400px;
+            border-radius: 5px;
+            position: relative;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="header" onselectstart="return false">
+        <h1>COUNTER</h1>
+        <button id="refresher" onclick="CounterApp2025.refreshData()">refresh</button>
+        <form id="counterForm" method="POST">
+            <select name="counter_id" id="dropdownbtn" onclick="CounterApp2025.ensureDropdownPopulated()" onchange="CounterApp2025.getDropId(this)">
+                <option id="selectctr">Select Counter</option>
+            </select>
+        </form>
+    </div>
+    <div class="table-container" onselectstart="return false">
+        <form name="services_form" id="servicesForm">
+            <table id="services-table" style="display: none;">
+                <thead>
+                    <tr>
+                        <th>Service Id</th>
+                        <th>Service Name</th>
+                        <th>Regular Code</th>
+                        <th>Priority Code</th>
+                        <th>Served Service</th>
+                        <th>Counter Group</th>
+                    </tr>
+                </thead>
+                <tbody id="services-tbody">
+                </tbody>
+            </table>
+            <input type="hidden" name="counter_id" id="counter_id_check" value="">
+            <input id="SubmitData" type="button" value="Serve" style="display: none;" onclick="CounterApp2025.openPopup()">
+        </form>
+    </div>
+    <div id="modal" class="modal">
+        <div id="modal-content" class="modal-content"></div>
+    </div>
+
+    <script>
+        window.CounterApp2025 = window.CounterApp2025 || {
+            async loadInitialData() {
+                try {
+                    const limitResponse = await fetch('/api/ctr-limit', { credentials: 'include' });
+                    const limitData = await limitResponse.json();
+                    if (limitData.success) {
+                        this.populateCounterDropdown(limitData.ctr_limit);
+                    } else {
+                        console.error('Error fetching counter limit:', limitData.error);
+                    }
+
+                    const servicesResponse = await fetch('/api/services', { credentials: 'include' });
+                    const servicesData = await servicesResponse.json();
+                    if (servicesData.success) {
+                        const services = servicesData.services.map(s => ({
+                            service_id: s.id, // Use actual id from database
+                            service_name: s.service_name,
+                            service_initial: s.service_initial,
+                            service_priority: s.service_priority,
+                            cntr_grp: s.cntr_grp || 'None' // Ensure cntr_grp is not null
+                        }));
+                        this.populateServicesTable(services);
+                    } else {
+                        console.error('Error fetching services:', servicesData.error);
+                    }
+                } catch (err) {
+                    console.error('Error loading initial data:', err);
+                }
+            },
+
+            populateCounterDropdown(counterLimit) {
+                const dropdown = document.getElementById('dropdownbtn');
+                if (dropdown) {
+                    dropdown.innerHTML = '<option id="selectctr">Select Counter</option>';
+                    for (let i = 1; i <= counterLimit; i++) {
+                        const option = document.createElement('option');
+                        option.className = 'ctrlist';
+                        option.value = i;
+                        option.textContent = i;
+                        dropdown.appendChild(option);
+                    }
+                }
+            },
+
+            async ensureDropdownPopulated() {
+                const dropdown = document.getElementById('dropdownbtn');
+                if (dropdown && dropdown.options.length <= 1) {
+                    try {
+                        const limitResponse = await fetch('/api/ctr-limit', { credentials: 'include' });
+                        const limitData = await limitResponse.json();
+                        if (limitData.success) {
+                            this.populateCounterDropdown(limitData.ctr_limit);
+                        } else {
+                            console.error('Error fetching counter limit:', limitData.error);
+                        }
+                    } catch (err) {
+                        console.error('Error ensuring dropdown populated:', err);
+                    }
+                }
+            },
+
+            populateServicesTable(services) {
+                const tbody = document.getElementById('services-tbody');
+                if (tbody) {
+                    tbody.innerHTML = '';
+                    services.forEach(service => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${service.service_id}</td>
+                            <td>${service.service_name}</td>
+                            <td>${service.service_initial}</td>
+                            <td>${service.service_priority}</td>
+                            <td><input id="chkbox" type="checkbox" name="serve[]" value="${service.service_name}" onchange="CounterApp2025.updatecntrservice()"></td>
+                            <td>${service.cntr_grp}<input id="chkboxgroup" type="checkbox" name="servegroup[]" value="${service.cntr_grp}" onclick="CounterApp2025.limitGroupCheckbox(this)"></td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                }
+            },
+
+            async getDropId(item) {
+                const counterId = item.value;
+                const counterIdCheck = document.getElementById('counter_id_check');
+                const submitButton = document.getElementById('SubmitData');
+                const servicesTable = document.getElementById('services-table');
+
+                if (counterIdCheck && submitButton && servicesTable) {
+                    counterIdCheck.value = counterId;
+
+                    if (counterId && counterId !== 'Select Counter') {
+                        submitButton.style.display = 'block';
+                        servicesTable.style.display = 'table';
+
+                        try {
+                            const servicesResponse = await fetch(`/api/counter-services?counter_id=${counterId}`, { credentials: 'include' });
+                            const servicesData = await servicesResponse.json();
+                            if (servicesData.success) {
+                                const checkboxes = document.getElementsByName('serve[]');
+                                Array.from(checkboxes).forEach(checkbox => {
+                                    checkbox.checked = servicesData.services.includes(checkbox.value);
+                                });
+                            } else {
+                                console.error('Error fetching counter services:', servicesData.error);
+                            }
+
+                            const groupsResponse = await fetch(`/api/counter-groups?counter_id=${counterId}`, { credentials: 'include' });
+                            const groupsData = await groupsResponse.json();
+                            if (groupsData.success) {
+                                const groupCheckboxes = document.getElementsByName('servegroup[]');
+                                Array.from(groupCheckboxes).forEach(checkbox => {
+                                    checkbox.checked = groupsData.groups.includes(checkbox.value);
+                                });
+                            } else {
+                                console.error('Error fetching counter groups:', groupsData.error);
+                            }
+                        } catch (err) {
+                            console.error('Error fetching counter data:', err);
+                        }
+                    } else {
+                        submitButton.style.display = 'none';
+                        servicesTable.style.display = 'none';
+                    }
+                }
+            },
+
+            limitGroupCheckbox(checkbox) {
+                const checkboxes = document.getElementsByName('servegroup[]');
+                Array.from(checkboxes).forEach(box => {
+                    if (box !== checkbox) {
+                        box.checked = false;
+                    }
+                });
+            },
+
+            updatecntrservice() {
+                // Implement if additional logic is needed
+            },
+
+            async openPopup() {
+                const modal = document.getElementById('modal');
+                const modalContent = document.getElementById('modal-content');
+                if (modal && modalContent) {
+                    try {
+                        const response = await fetch('/admin1/src/html/cntr_okpop.html', { credentials: 'include' });
+                        if (!response.ok) throw new Error('Failed to load popup content');
+                        modalContent.innerHTML = await response.text();
+                        modal.style.display = 'block';
+                    } catch (err) {
+                        console.error('Error loading popup:', err);
+                        modalContent.innerHTML = `
+                            <span class="close-btn" onclick="CounterApp2025.closePopup()">&times;</span>
+                            <p>Error loading popup content</p>
+                        `;
+                        modal.style.display = 'block';
+                    }
+                }
+            },
+
+            closePopup() {
+                const modal = document.getElementById('modal');
+                if (modal) {
+                    modal.style.display = 'none';
+                }
+            },
+
+            async submitServices() {
+                const form = document.getElementById('servicesForm');
+                if (form) {
+                    const formData = new FormData(form);
+                    const data = {};
+                    formData.forEach((value, key) => {
+                        if (key === 'serve[]' || key === 'servegroup[]') {
+                            if (!data[key]) data[key] = [];
+                            data[key].push(value);
+                        } else {
+                            data[key] = value;
+                        }
+                    });
+
+                    try {
+                        const response = await fetch('/api/update-counter-services', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(data),
+                            credentials: 'include'
+                        });
+                        const result = await response.json();
+                        if (result.success) {
+                            this.closePopup();
+                        } else {
+                            console.error('Error updating services:', result.error);
+                            alert('Failed to save services: ' + result.error);
+                        }
+                    } catch (err) {
+                        console.error('Error submitting services:', err);
+                        alert('Error submitting services');
+                    }
+                }
+            },
+
+            async refreshData() {
+                const dropdown = document.getElementById('dropdownbtn');
+                if (dropdown) {
+                    const selectedValue = dropdown.value;
+                    await this.loadInitialData();
+                    if (selectedValue !== 'Select Counter') {
+                        dropdown.value = selectedValue;
+                        this.getDropId(dropdown);
+                    }
+                }
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (document.getElementById('dropdownbtn')) {
+                CounterApp2025.loadInitialData();
+            }
+        });
+    </script>
+</body>
+</html>
